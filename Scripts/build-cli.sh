@@ -13,5 +13,5 @@ set --
 for architecture in $ARCHS; do set -- "$@" "$intermediate/harbor-$architecture"; done
 xcrun lipo -create "$@" -output "$output/harbor"
 if [ -n "${EXPANDED_CODE_SIGN_IDENTITY:-}" ]; then
-  codesign --force --sign "$EXPANDED_CODE_SIGN_IDENTITY" --options runtime --timestamp "$output/harbor"
+  /bin/sh "$PROJECT_DIR/Scripts/sign-with-timestamp.sh" --force --sign "$EXPANDED_CODE_SIGN_IDENTITY" --options runtime "$output/harbor"
 fi

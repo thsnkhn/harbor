@@ -225,7 +225,7 @@ def prepare(args):
                     (staging / "Applications").symlink_to("/Applications")
                     dmg.unlink()
                     run("hdiutil", "create", "-volname", "Harbor", "-srcfolder", staging, "-format", "UDZO", dmg)
-                run("codesign", "--force", "--sign", args.signing_identity, "--timestamp", dmg)
+                run("sh", ROOT / "Scripts/sign-with-timestamp.sh", "--force", "--sign", args.signing_identity, dmg)
             notarize(dmg, args.notary_profile)
         verify_dmg(dmg, architecture, build, project)
         signature = run(sparkle_tools / "sign_update", "-p", dmg, capture=True)

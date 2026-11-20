@@ -29,9 +29,8 @@ sign_path() {
     return
   fi
 
-  /usr/bin/codesign \
+  /bin/sh "$PROJECT_DIR/Scripts/sign-with-timestamp.sh" \
     --force \
-    --timestamp \
     --options runtime \
     --sign "$SIGNING_IDENTITY" \
     "$target_path"
@@ -76,8 +75,8 @@ if [ -n "$SIGNING_IDENTITY" ]; then
     "$SPARKLE_DIR" \
     "$APP_PATH/Contents/PlugIns/HarborSafariExtension.appex" \
     "$APP_PATH"; do
-    /usr/bin/codesign --force --sign "$SIGNING_IDENTITY" --options runtime \
-      --timestamp --preserve-metadata=entitlements "$nested"
+    /bin/sh "$PROJECT_DIR/Scripts/sign-with-timestamp.sh" --force --sign "$SIGNING_IDENTITY" --options runtime \
+      --preserve-metadata=entitlements "$nested"
   done
 fi
 
@@ -129,7 +128,7 @@ hdiutil create \
   "$DMG_PATH" >/dev/null
 
 if [ -n "$SIGNING_IDENTITY" ]; then
-  /usr/bin/codesign --force --sign "$SIGNING_IDENTITY" --timestamp "$DMG_PATH"
+  /bin/sh "$PROJECT_DIR/Scripts/sign-with-timestamp.sh" --force --sign "$SIGNING_IDENTITY" "$DMG_PATH"
   /usr/bin/codesign --verify --strict --verbose=2 "$DMG_PATH"
 fi
 
