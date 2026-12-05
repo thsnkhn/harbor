@@ -3,6 +3,16 @@
     <channel>
         <title>Harbor</title>
         <item>
+            <title>1.10.0</title>
+            <pubDate>Sat, 05 Dec 2026 08:55:56 +0000</pubDate>
+            <sparkle:version>49.2</sparkle:version>
+            <sparkle:shortVersionString>1.10.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
+            <sparkle:releaseNotesLink>https://thsnkhn.github.io/harbor/updates/Harbor-1.10.0.md</sparkle:releaseNotesLink>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <enclosure url="https://github.com/thsnkhn/harbor/releases/download/v1.10.0/Harbor-1.10.0-Apple-Silicon.dmg" length="117934028" type="application/octet-stream" sparkle:edSignature="Jdg+ZF0QC53KfzbyJrkWA1JKMMYMEHEIOFu2ebvJZ2meYDZfwVaB+90xQPAPiThWkt4/hMjTbmU4l/eTSVc/Aw==" />
+        </item>
+        <item>
             <title>1.9.1</title>
             <pubDate>Sun, 08 Nov 2026 16:22:32 +0000</pubDate>
             <sparkle:version>48.2</sparkle:version>
