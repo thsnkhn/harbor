@@ -6,7 +6,7 @@
   <title>Harbor - Download torrents and public media links on macOS</title>
   <meta name="description" content="Harbor is a free, open-source macOS downloader for torrents, magnet links, and public media URLs.">
   <meta property="og:title" content="Harbor">
-  <meta property="og:description" content="Download torrents and public media links on macOS.">
+  <meta property="og:description" content="Download files, torrents, and public media links on macOS.">
   <meta property="og:image" content="https://thsnkhn.github.io/harbor/assets/harbor-og.jpg">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://thsnkhn.github.io/harbor/">
@@ -581,7 +581,7 @@
     <nav class="topbar" aria-label="Primary">
       <div class="nav">
         <a href="https://github.com/thsnkhn/harbor">GitHub</a>
-        <a href="updates/Harbor-1.4.0.md">Changelog</a>
+        <a href="https://github.com/thsnkhn/harbor/releases/latest">Changelog</a>
       </div>
     </nav>
 
@@ -589,12 +589,12 @@
       <div class="hero-inner">
         <img class="app-icon" src="assets/icon-256.png" alt="Harbor app icon" width="116" height="116">
         <h1 id="hero-title">Harbor</h1>
-        <p class="tagline">Download torrents and public media links on macOS.</p>
+        <p class="tagline">Download files, torrents, and public media links on macOS.</p>
         <p class="subline">A free, open-source Mac downloader for torrents, magnet links, YouTube, Instagram, TikTok, Pinterest, and other supported public URLs.</p>
 
         <div class="actions" aria-label="Download actions">
-          <a class="button primary" href="https://github.com/thsnkhn/harbor/releases/download/v1.9.1/Harbor-1.9.1-Apple-Silicon.dmg">Download for Apple Silicon</a>
-          <a class="button primary" href="https://github.com/thsnkhn/harbor/releases/download/v1.9.1/Harbor-1.9.1-Intel.dmg">Download for Intel</a>
+          <a class="button primary" href="https://github.com/thsnkhn/harbor/releases/download/v1.10.0/Harbor-1.10.0-Apple-Silicon.dmg">Download for Apple Silicon</a>
+          <a class="button primary" href="https://github.com/thsnkhn/harbor/releases/download/v1.10.0/Harbor-1.10.0-Intel.dmg">Download for Intel</a>
           <a class="button secondary github" href="https://github.com/thsnkhn/harbor">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .7a11.5 11.5 0 0 0-3.64 22.4c.58.1.79-.25.79-.56v-2.24c-3.22.7-3.9-1.37-3.9-1.37-.52-1.34-1.28-1.7-1.28-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.2 1.77 1.2 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.57-.3-5.27-1.29-5.27-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.16 1.18A10.96 10.96 0 0 1 12 6.1c.98 0 1.96.13 2.88.39 2.2-1.5 3.16-1.18 3.16-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.71 5.39-5.29 5.68.42.36.79 1.07.79 2.16v3.24c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .7Z"/></svg>
             <span>Star on GitHub</span>
@@ -608,7 +608,9 @@
         </div>
 
         <section class="extensions" aria-labelledby="extensions-heading">
-          <h2 id="extensions-heading">Third-party extensions</h2>
+          <h2 id="extensions-heading">Browser extensions</h2>
+          <p>Enable the experimental Safari extension in Harbor Settings → Extensions.</p>
+          <p>Chrome and Firefox extensions are made by the community and require a local helper.</p>
           <div class="actions">
             <a class="button secondary" href="https://github.com/head-less-ghost/harbor-chrome-extension">Get Chrome extension</a>
             <a class="button secondary" href="https://github.com/head-less-ghost/harbor-firefox-extension">Get Firefox extension</a>
@@ -727,7 +729,7 @@
               <svg viewBox="0 0 24 24"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></svg>
             </span>
             <h3>Advanced controls</h3>
-            <p>Set request headers, connection counts, destinations, and seeding rules.</p>
+            <p>Use multiple connections for supported files, and set headers, destinations, and seeding rules.</p>
           </article>
 
           <article class="feature-card">
@@ -767,8 +769,24 @@
               <svg viewBox="0 0 24 24"><path d="M4 18V8"/><path d="M9 18V5"/><path d="M14 18v-7"/><path d="M19 18V3"/><path d="M3 18h18"/></svg>
             </span>
             <h3>Torrent controls</h3>
-            <p>Manage trackers, reannounce, and use an IP blocklist.</p>
+            <p>Import tracker lists, set incoming ports, reannounce, and use an IP blocklist.</p>
           </article>
+
+            <article class="feature-card">
+              <span class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M4 18V8"/><path d="M9 18V5"/><path d="M14 18v-7"/><path d="M19 18V3"/><path d="M3 18h18"/></svg>
+              </span>
+              <h3>Forwarded torrent port</h3>
+              <p>Set the incoming port used by torrent peers.</p>
+            </article>
+
+            <article class="feature-card">
+              <span class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="m7 8-4 4 4 4"/><path d="M3 12h8"/><path d="m17 8 4 4-4 4"/><path d="M21 12h-8"/></svg>
+              </span>
+              <h3>Command-line and AI agents</h3>
+              <p>Control downloads from the terminal or use the installable agent skill.</p>
+            </article>
 
           </div>
         </section>
@@ -778,14 +796,6 @@
           <p class="section-copy">The next improvements are shaped by Harbor’s open roadmap and community requests.</p>
 
           <div class="feature-grid roadmap-grid">
-            <article class="feature-card">
-              <span class="feature-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="15" rx="2"/><path d="M3 8h18"/><path d="m10 12 5 3-5 3Z"/></svg>
-              </span>
-              <h3>Browser integrations</h3>
-              <p>Send links to Harbor from Safari, Chrome, and other Chromium browsers.</p>
-            </article>
-
             <article class="feature-card">
               <span class="feature-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24"><rect x="7" y="5" width="12" height="15" rx="2"/><path d="M9 5V3h6v2"/><path d="M5 8H3v10a2 2 0 0 0 2 2"/></svg>
@@ -810,13 +820,6 @@
               <p>Schedule start times, reorder queued work, and add media without waiting.</p>
             </article>
 
-            <article class="feature-card">
-              <span class="feature-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><path d="M4 18V8"/><path d="M9 18V5"/><path d="M14 18v-7"/><path d="M19 18V3"/><path d="M3 18h18"/></svg>
-              </span>
-              <h3>Forwarded torrent port</h3>
-              <p>Set the incoming port used by torrent peers.</p>
-            </article>
 
             <article class="feature-card">
               <span class="feature-icon" aria-hidden="true">
@@ -862,8 +865,8 @@
               <span class="feature-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24"><path d="m7 8-4 4 4 4"/><path d="M3 12h8"/><path d="m17 8 4 4-4 4"/><path d="M21 12h-8"/></svg>
               </span>
-              <h3>CLI and MCP controls</h3>
-              <p>Add downloads, inspect the queue, and control Harbor from local automation.</p>
+              <h3>MCP controls</h3>
+              <p>Connect Harbor to tools that support the Model Context Protocol.</p>
             </article>
           </div>
         </section>
