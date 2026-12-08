@@ -722,7 +722,7 @@
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Adicionado…"
+            "value" : "A adicionar…"
           }
         },
         "ru" : {
@@ -1129,7 +1129,7 @@
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Adicionar 1 tracker."
+            "value" : "Foi adicionado 1 tracker."
           }
         },
         "ru" : {
@@ -1468,7 +1468,7 @@
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erro do motor rorrent"
+            "value" : "Erro do motor de torrents"
           }
         },
         "ru" : {
@@ -13335,7 +13335,7 @@
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quando o servidor o suporta, divide grandes descargas diretas em múltiplas conexões. Alguns servidores limitam ou bloqueiam múltiplas conexões."
+            "value" : "Divide as transferências diretas de ficheiros grandes em várias ligações quando o servidor o permite. Alguns servidores limitam ou bloqueiam o uso de várias ligações."
           }
         },
         "ru" : {
@@ -14515,7 +14515,7 @@
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O servidor da lista de trackers retomou HTTP %d"
+            "value" : "O servidor da lista de trackers devolveu HTTP %d."
           }
         },
         "ru" : {
@@ -16189,7 +16189,7 @@
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Usar múltiplas conexões para descargas diretas"
+            "value" : "Usar várias ligações para transferências diretas"
           }
         },
         "ru" : {
