@@ -27,7 +27,7 @@ struct RootView: View {
         static let sidebarMinWidth: CGFloat = 200
         static let sidebarIdealWidth: CGFloat = 230
         static let sidebarMaxWidth: CGFloat = 280
-        static let inspectorIdealWidth: CGFloat = 340
+        static let inspectorIdealWidth: CGFloat = 347.5
     }
 
     var body: some View {
@@ -46,7 +46,7 @@ struct RootView: View {
                     max: Layout.sidebarMaxWidth
                 )
         } detail: {
-            // The table's fixed columns must not set the split view's minimum width.
+            // The table's columns must not set the split view's minimum width.
             // Only its viewport shrinks; overflow stays in the table's native scroll view.
             GeometryReader { geometry in
                 DownloadsContentView(center: center)

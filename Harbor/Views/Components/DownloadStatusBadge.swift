@@ -3,6 +3,7 @@ import SwiftUI
 struct DownloadStatusBadge: View {
     let status: DownloadStatus
     var downloadID: UUID?
+    @ScaledMetric(relativeTo: .caption) private var minimumReadableTitleWidth = 42.0
 
     init(status: DownloadStatus, downloadID: UUID? = nil) {
         self.status = status
@@ -33,15 +34,30 @@ struct DownloadStatusBadge: View {
     }
 
     var body: some View {
-        Label(status.title, systemImage: status.systemImage)
-            .accessibilityIdentifier(
-                downloadID.map { HarborAccessibility.downloadStatus(status, downloadID: $0) }
-                    ?? HarborAccessibility.downloadStatus(status)
-            )
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(tint)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .background(tint.opacity(0.14), in: Capsule(style: .continuous))
+        ViewThatFits(in: .horizontal) {
+            Label(status.title, systemImage: status.systemImage)
+                .fixedSize(horizontal: true, vertical: false)
+            Label {
+                Text(status.title)
+                    .lineLimit(1)
+                    .frame(idealWidth: minimumReadableTitleWidth, alignment: .leading)
+            } icon: {
+                Image(systemName: status.systemImage)
+            }
+            Label(status.title, systemImage: status.systemImage)
+                .labelStyle(.iconOnly)
+        }
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(tint)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(tint.opacity(0.14), in: Capsule(style: .continuous))
+        .help(Text(status.title))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(status.title))
+        .accessibilityIdentifier(
+            downloadID.map { HarborAccessibility.downloadStatus(status, downloadID: $0) }
+                ?? HarborAccessibility.downloadStatus(status)
+        )
     }
 }

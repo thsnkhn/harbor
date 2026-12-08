@@ -42,7 +42,7 @@ struct HarborApp: App {
         WindowGroup("Harbor", id: "main") {
             RootView(center: center, settings: settings)
                 .modifier(HarborAppearance(appearance: settings.appearance))
-                .frame(minWidth: 1_040, minHeight: 680)
+                .frame(minWidth: 900, minHeight: 560)
                 .defaultAppStorage(HarborTestRuntime.userDefaults)
                 .background(CLISettingsBridge(controller: commandLine))
                 .handlesExternalEvents(preferring: ["*"], allowing: ["*"])

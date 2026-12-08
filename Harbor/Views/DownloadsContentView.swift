@@ -19,7 +19,6 @@ struct DownloadsContentView: View {
             if downloads.isEmpty {
                 emptyState
             } else {
-                // Keep column widths stable as the inspector changes the visible table area.
                 Table(
                     of: DownloadItem.self,
                     selection: downloadSelection,
@@ -30,7 +29,7 @@ struct DownloadsContentView: View {
                         DownloadNameCell(item: item)
                             .accessibilityIdentifier(HarborAccessibility.downloadRow(item.id))
                     }
-                    .width(300)
+                    .width(min: 160, ideal: 240)
                     .customizationID("name")
                     .defaultVisibility(.visible)
                     .disabledCustomizationBehavior(.visibility)
@@ -38,21 +37,21 @@ struct DownloadsContentView: View {
                     TableColumn("Status", value: \.status.rawValue) { item in
                         DownloadStatusBadge(status: item.status, downloadID: item.id)
                     }
-                    .width(135)
+                    .width(min: 50, ideal: 135)
                     .customizationID("status")
                     .defaultVisibility(.visible)
 
                     TableColumn("Transfer", value: \.progress) { item in
                         DownloadTransferCell(item: item)
                     }
-                    .width(min: 190, ideal: 280)
+                    .width(min: 150, ideal: 190)
                     .customizationID("transfer")
                     .defaultVisibility(.visible)
 
                     TableColumn("Source", value: \.sourceDisplayText) { item in
                         DownloadSourceCell(item: item)
                     }
-                    .width(120)
+                    .width(min: 90, ideal: 120)
                     .customizationID("source")
                     .defaultVisibility(.visible)
 
@@ -73,7 +72,7 @@ struct DownloadsContentView: View {
                             .monospacedDigit()
                         }
                     }
-                    .width(140)
+                    .width(min: 100, ideal: 140)
                     .customizationID("speed")
                     .defaultVisibility(.visible)
 
@@ -81,7 +80,7 @@ struct DownloadsContentView: View {
                         Text(DownloadFormatting.dateString(item.createdAt))
                             .font(.caption)
                     }
-                    .width(170)
+                    .width(min: 110, ideal: 170)
                     .customizationID("created")
                     .defaultVisibility(.visible)
                 } rows: {
