@@ -13,23 +13,24 @@ final class HarborMediaTorrentUITests: HarborUITestCase {
         let tryMedia = app.buttons["add-download.try-as-media"].firstMatch
         XCTAssertTrue(tryMedia.waitForExistence(timeout: 5))
         tryMedia.click()
-        let mediaMetadata = app.descendants(matching: .any)["add-download.media-metadata"].firstMatch
-        XCTAssertTrue(mediaMetadata.waitForExistence(timeout: 120))
-        XCTAssertTrue(
-            mediaMetadata.staticTexts.matching(
-                NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "Harbor Synthetic Media", "Harbor Synthetic Media")
-            ).firstMatch.exists
-        )
-
+        let name = app.textFields["add.media.filename"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 90))
+        XCTAssertTrue(name.placeholderValue?.contains("Harbor Synthetic Media") == true)
+        name.click()
+        name.typeText("Harbor 100%")
+        app.descendants(matching: .any)["add.media.subtitles"].firstMatch.click()
+        app.menuItems["English"].firstMatch.click()
         let submit = app.buttons["add-download.submit"].firstMatch
         XCTAssertTrue(submit.isEnabled)
         let existingDownloads = downloadReferences()
         submit.click()
         let download = waitForNewDownload(excluding: existingDownloads)
         waitForStatus("Completed", download: download, timeout: 120)
+        let captions = downloadsURL.appendingPathComponent("Harbor 100%.en.vtt")
+        XCTAssertTrue(try String(contentsOf: captions, encoding: .utf8).contains("Harbor test"))
         let mediaFile = try XCTUnwrap(
             FileManager.default.contentsOfDirectory(at: downloadsURL, includingPropertiesForKeys: nil)
-                .first { $0.pathExtension.lowercased() == "mp4" }
+                .first { $0.lastPathComponent == "Harbor 100%.mp4" }
         )
         XCTAssertEqual(
             try sha256(of: mediaFile),

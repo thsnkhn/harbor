@@ -123,7 +123,7 @@ final class BatchAddDownloadTests: XCTestCase {
         XCTAssertEqual(requests[2].sourceKind, .torrentFile)
     }
 
-    func testBatchKeepsEachResolvedMediaURLAndSkipsUnresolvedMedia() {
+    func testBatchQueuesPendingMediaUsingTheSelectedDefaults() {
         let urls = DownloadSourceImportService.supportedURLs(fromText: """
         https://www.youtube.com/watch?v=first
         https://www.youtube.com/watch?v=second
@@ -138,11 +138,14 @@ final class BatchAddDownloadTests: XCTestCase {
             destinationFolder: URL(fileURLWithPath: "/tmp/harbor-batch"),
             shouldStartImmediately: false,
             tags: ["Research"],
-            mediaMetadata: [urls[0]: metadata, urls[1]: metadata]
+            mediaMetadata: [urls[0]: metadata, urls[1]: metadata],
+            pendingMedia: [urls[2]]
         )
 
-        XCTAssertEqual(requests.map(\.sourceURL), [urls[0], urls[1], urls[3], urls[4]])
-        XCTAssertEqual(requests.map(\.sourceKind), [.mediaURL, .mediaURL, .directURL, .magnetLink])
+        XCTAssertEqual(requests.map(\.sourceURL), urls)
+        XCTAssertNil(requests[2].mediaMetadata)
+        XCTAssertEqual(requests[2].mediaOptions?.defaults, MediaDownloadDefaults())
+        XCTAssertEqual(requests.map(\.sourceKind), [.mediaURL, .mediaURL, .mediaURL, .directURL, .magnetLink])
         XCTAssertEqual(requests.prefix(2).map(\.mediaFormatPreference), [.bestAvailable, .bestAvailable])
         XCTAssertTrue(requests.allSatisfy { !$0.shouldStartImmediately && $0.tags == ["Research"] })
     }

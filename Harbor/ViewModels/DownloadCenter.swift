@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import Foundation
 import Observation
 
@@ -172,6 +173,7 @@ final class DownloadCenter {
     @ObservationIgnored private var pendingRetryAfterCancellationIDs: Set<UUID> = []
     @ObservationIgnored private var activeMediaAttemptIdentifiers: [UUID: UUID] = [:]
     @ObservationIgnored private var pendingExternalAddSheetDrafts: [AddDownloadSheetDraft] = []
+    @ObservationIgnored private var scheduledWake: Timer?
     @ObservationIgnored private var isDrainingDownloadQueue = false
     var downloads: [DownloadItem] = []
     var selectedFilter: DownloadFilter = .all {
@@ -513,7 +515,9 @@ final class DownloadCenter {
                         item.backendIdentifier = nil
                     }
 
-                    if record.status == .queued
+                    if record.status == .queued, record.scheduledStart != nil {
+                        item.status = .queued
+                    } else if record.status == .queued
                         || record.status == .preparing
                         || record.status == .waitingToRetry
                         || record.status == .downloading {
@@ -704,7 +708,7 @@ final class DownloadCenter {
             presentNextQueuedExternalAddSheetIfNeeded()
             configureTorrentWatchFolder()
 
-            if settings.startDownloadsAutomatically {
+            if settings.startDownloadsAutomatically || downloads.contains(where: { $0.scheduledStart != nil }) {
                 startNextQueuedDownloadsIfNeeded()
             }
 
@@ -1744,7 +1748,9 @@ final class DownloadCenter {
 
     var filteredDownloads: [DownloadItem] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        return downloads.filter { matchesCurrentFilter($0, query: query) }.sorted(using: sortOrder)
+        let visible = downloads.filter { matchesCurrentFilter($0, query: query) }
+        if selectedFilter == .queue { return visible.sorted(by: DownloadItem.precedesInQueue) }
+        return visible.sorted(using: sortOrder)
     }
 
     private func matchesCurrentFilter(_ item: DownloadItem, query: String) -> Bool {
@@ -1758,7 +1764,7 @@ final class DownloadCenter {
     }
 
     var availableTags: [String] {
-        DownloadTags.normalized(downloads.flatMap(\.tags))
+        DownloadTags.normalized(downloads.flatMap(\.tags) + settings.tagFolders.keys.sorted())
             .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
 
@@ -1788,6 +1794,10 @@ final class DownloadCenter {
                 DownloadTags.key($0) == oldKey ? replacement : $0
             })
         }
+        if let folder = settings.tagFolders.removeValue(forKey: oldKey) {
+            let newKey = DownloadTags.key(replacement)
+            if settings.tagFolders[newKey] == nil { settings.tagFolders[newKey] = folder }
+        }
         if selectedTags.remove(oldKey) != nil { selectedTags.insert(DownloadTags.key(replacement)) }
         pruneSelectionToVisibleDownloads()
         schedulePersist()
@@ -1796,6 +1806,7 @@ final class DownloadCenter {
     func deleteTag(_ name: String) {
         let key = DownloadTags.key(name)
         for item in downloads { item.tags.removeAll { DownloadTags.key($0) == key } }
+        settings.tagFolders.removeValue(forKey: key)
         selectedTags.remove(key)
         pruneSelectionToVisibleDownloads()
         schedulePersist()
@@ -2157,7 +2168,7 @@ final class DownloadCenter {
 
     private func suspendTorrentsForUnavailableNetwork(_ status: NetworkBindingStatus) {
         let suspendableItems = downloads.filter {
-            $0.backend == .aria2 && ($0.canPause || $0.status == .queued)
+            $0.backend == .aria2 && $0.scheduledStart == nil && ($0.canPause || $0.status == .queued)
         }
 
         for item in suspendableItems {
@@ -2307,6 +2318,8 @@ final class DownloadCenter {
     @discardableResult
     func shutdownForTermination() async -> Bool {
         isShuttingDown = true
+        scheduledWake?.invalidate()
+        scheduledWake = nil
         progressDisplayTask?.cancel()
         await listenPortTask?.value
         sleepPreventionService.stop()
@@ -2430,6 +2443,7 @@ final class DownloadCenter {
         }
 
         for item in activeItems {
+            if item.status == .queued, item.scheduledStart != nil { continue }
             if item.backend == .aria2,
                item.status == .seeding,
                item.finishedAt != nil,
@@ -2947,7 +2961,7 @@ final class DownloadCenter {
             backend: backend,
             preferredFilename: preferredFilename,
             destinationFolderPath: request.destinationFolder.path,
-            status: request.shouldStartImmediately ? .queued : .paused,
+            status: request.shouldStartImmediately || request.scheduledStart != nil ? .queued : .paused,
             metadataName: request.torrentMetadataName ?? request.mediaMetadata?.title,
             mediaMetadata: request.mediaMetadata,
             mediaFormatPreference: request.mediaFormatPreference,
@@ -2959,6 +2973,8 @@ final class DownloadCenter {
             torrentFileSelection: request.torrentFileSelection,
             downloadsTorrentPiecesSequentially: request.downloadsTorrentPiecesSequentially,
             shouldSeedAfterDownload: backend == .aria2 && settings.seedTorrents && settings.seedNewTorrents,
+            scheduledStart: request.scheduledStart,
+            mediaOptions: request.mediaOptions,
             tags: canonicalTags(request.tags)
         )
 
@@ -2972,7 +2988,10 @@ final class DownloadCenter {
         downloads.insert(item, at: 0)
         selectDownload(item.id)
 
-        if request.shouldStartImmediately {
+        if item.scheduledStart != nil {
+            schedulePersist()
+            startNextQueuedDownloadsIfNeeded()
+        } else if request.shouldStartImmediately {
             startOrQueueDownload(id: item.id)
         } else {
             schedulePersist()
@@ -3453,6 +3472,7 @@ final class DownloadCenter {
     func resumeAll() {
         downloads
             .filter(\.canResume)
+            .sorted(by: DownloadItem.precedesInQueue)
             .forEach { resumeDownload($0) }
     }
 
@@ -4888,6 +4908,7 @@ final class DownloadCenter {
         guard let item = item(for: id) else {
             return
         }
+        if let start = item.scheduledStart, start > .now { return }
         if item.backend == .aria2, !settings.torrentVPN.route.permitsTorrents {
             setStatus(for: item, to: .queued)
             item.lastError = String(localized: "Waiting for the torrent VPN. Connect it in Settings › Experimental.")
@@ -5612,6 +5633,10 @@ final class DownloadCenter {
                 schedulePersist()
             }
 
+            if currentItem.mediaFormatPreference == nil, let defaults = currentItem.mediaOptions?.defaults {
+                currentItem.mediaFormatPreference = try defaults.preference(for: validatedMetadata)
+                schedulePersist()
+            }
             var requestedFormat = currentItem.mediaFormatPreference
                 ?? validatedMetadata.defaultFormatPreference
 
@@ -5703,6 +5728,7 @@ final class DownloadCenter {
                 destinationFolder: readyItem.destinationFolderURL,
                 metadata: validatedMetadata,
                 formatPreference: requestedFormat,
+                options: readyItem.mediaOptions,
                 outputConflictIdentifier: readyItem.mediaOutputConflictIdentifier,
                 speedLimitBytesPerSecond: effectiveMediaDownloadLimit(for: readyItem)
             )
@@ -6083,6 +6109,13 @@ final class DownloadCenter {
     private func pauseDownload(id: UUID, preservingSeeding: Bool = false) {
         guard let item = item(for: id),
               completionTasks[id] == nil else {
+            return
+        }
+
+        if item.status == .queued {
+            setStatus(for: item, to: .paused)
+            item.updatedAt = .now
+            schedulePersist()
             return
         }
 
@@ -6505,6 +6538,45 @@ final class DownloadCenter {
         return ids
     }
 
+    func moveQueuedDownloads(_ visible: [DownloadItem], from offsets: IndexSet, to destination: Int) {
+        var queue = downloads.filter { $0.status == .queued }.sorted(by: DownloadItem.precedesInQueue)
+        let visibleIDs = Set(visible.map(\.id))
+        let slots = queue.indices.filter { visibleIDs.contains(queue[$0].id) }
+        guard slots.map({ queue[$0].id }) == visible.map(\.id) else { return }
+
+        var reordered = visible
+        reordered.move(fromOffsets: offsets, toOffset: destination)
+        for (slot, item) in zip(slots, reordered) { queue[slot] = item }
+        for (index, item) in queue.enumerated() { item.queuePosition = index }
+        schedulePersist()
+    }
+
+    func setScheduledStart(_ date: Date?, for item: DownloadItem) {
+        guard canAddDownloads, item.status == .queued || item.status == .paused,
+              item.finishedAt == nil, self.item(for: item.id) === item else { return }
+        item.scheduledStart = date
+        setStatus(for: item, to: .queued)
+        schedulePersist()
+        startNextQueuedDownloadsIfNeeded()
+    }
+
+    private func updateScheduledWake(now: Date) {
+        let next = downloads.lazy.filter { $0.status == .queued }
+            .compactMap(\.scheduledStart).filter { $0 > now }.min()
+        guard scheduledWake?.fireDate != next else { return }
+        scheduledWake?.invalidate()
+        scheduledWake = nil
+        guard let next else { return }
+        let timer = Timer(fire: next, interval: 0, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.scheduledWake = nil
+                self?.startNextQueuedDownloadsIfNeeded()
+            }
+        }
+        scheduledWake = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
     private func startNextQueuedDownloadsIfNeeded() {
         guard initializationState == .loaded,
               isShuttingDown == false else {
@@ -6516,6 +6588,8 @@ final class DownloadCenter {
         }
         isDrainingDownloadQueue = true
         defer { isDrainingDownloadQueue = false }
+        let now = Date.now
+        updateScheduledWake(now: now)
 
         let concurrencyLimit = settings.transferSettings.maxConcurrentDownloads
         guard currentRunningDownloadsCount < concurrencyLimit else {
@@ -6524,14 +6598,15 @@ final class DownloadCenter {
 
         let schedulableItems = downloads
             .filter {
-                cancellationTasks[$0.id] == nil
+                ($0.scheduledStart ?? .distantPast) <= now
+                    && cancellationTasks[$0.id] == nil
                     && removalTasks[$0.id] == nil
                     && (
                         $0.status == .queued
                             || ($0.status == .waitingToRetry && readyDirectRetries[$0.id] != nil)
                     )
             }
-            .sorted { $0.createdAt < $1.createdAt }
+            .sorted(by: DownloadItem.precedesInQueue)
 
         for item in schedulableItems {
             guard currentRunningDownloadsCount < concurrencyLimit else {
@@ -8337,6 +8412,10 @@ final class DownloadCenter {
         to status: DownloadStatus
     ) {
         let previousStatus = item.status
+        if status != .queued {
+            item.scheduledStart = nil
+            item.queuePosition = nil
+        }
         item.status = status
         if previousStatus != status {
             transferStatistics.removeValue(forKey: item.id)

@@ -24,6 +24,8 @@ struct DownloadsSettingsTab: View {
                 )
             }
 
+            TagFolderSettings(settings: settings)
+
             Section("Downloading") {
                 Toggle("Start downloads immediately", isOn: $settings.startDownloadsAutomatically)
                     .accessibilityIdentifier("settings.downloads.startImmediately")
@@ -83,5 +85,50 @@ struct DownloadsSettingsTab: View {
         }
         .formStyle(.grouped)
         .harborSurface()
+    }
+}
+
+private struct TagFolderSettings: View {
+    let settings: AppSettingsStore
+    @State private var tag = ""
+
+    var body: some View {
+        Section("Tag Folders") {
+            ForEach(settings.tagFolders.keys.sorted(), id: \.self) { key in
+                if let path = settings.tagFolders[key] {
+                    HStack {
+                        Text("#" + key)
+                        Spacer()
+                        Button { chooseFolder(for: key) } label: {
+                            Text(path).lineLimit(1).truncationMode(.head)
+                        }
+                        .buttonStyle(.link)
+                        .help(path)
+                        Button("Remove Folder Rule", systemImage: "minus.circle") {
+                            settings.tagFolders[key] = nil
+                        }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                    }
+                }
+            }
+            HStack {
+                TextField("Tag", text: $tag)
+                Button("Choose Folder…") {
+                    if let name = DownloadTags.normalized([tag]).first {
+                        chooseFolder(for: DownloadTags.key(name))
+                    }
+                }
+                .disabled(DownloadTags.normalized([tag]).isEmpty)
+            }
+        }
+    }
+
+    private func chooseFolder(for key: String) {
+        let current = settings.tagFolders[key].map { URL(fileURLWithPath: $0, isDirectory: true) }
+        if let folder = FolderSelectionService.chooseFolder(startingAt: current ?? settings.defaultDestinationURL) {
+            settings.tagFolders[key] = folder.path
+            tag = ""
+        }
     }
 }

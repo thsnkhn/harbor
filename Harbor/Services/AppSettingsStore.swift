@@ -155,6 +155,22 @@ final class AppSettingsStore {
     var appearance: AppAppearance {
         didSet { userDefaults.set(appearance.rawValue, forKey: Keys.appearance) }
     }
+    var showsMenuBarItem: Bool {
+        didSet { userDefaults.set(showsMenuBarItem, forKey: "showsMenuBarItem") }
+    }
+    var tagFolders: [String: String] {
+        didSet { userDefaults.set(tagFolders, forKey: "tagFolders") }
+    }
+
+    func destinationForTags(_ tags: [String]) -> URL? {
+        for tag in tags {
+            if let path = tagFolders[DownloadTags.key(tag)] {
+                return URL(fileURLWithPath: path, isDirectory: true)
+            }
+        }
+        return nil
+    }
+
     var manifestImportEnabled: Bool {
         didSet { userDefaults.set(manifestImportEnabled, forKey: Keys.manifestImportEnabled) }
     }
@@ -491,6 +507,8 @@ final class AppSettingsStore {
         self.cliAccessEnabled = userDefaults.bool(forKey: "cliAccessEnabled")
         self.appearance = userDefaults.string(forKey: Keys.appearance)
             .flatMap(AppAppearance.init(rawValue:)) ?? .system
+        self.showsMenuBarItem = userDefaults.bool(forKey: "showsMenuBarItem")
+        self.tagFolders = userDefaults.dictionary(forKey: "tagFolders") as? [String: String] ?? [:]
         self.manifestImportEnabled = userDefaults.bool(forKey: Keys.manifestImportEnabled)
         self.torrentVPN = TorrentVPNController(defaults: userDefaults)
         self.torrentVPNEnabled = userDefaults.bool(forKey: Keys.torrentVPNEnabled)

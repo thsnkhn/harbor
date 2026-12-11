@@ -38,6 +38,10 @@ private struct DownloadInspectorContent: View {
                     copySourceURL: copySourceURL
                 )
 
+                if item.finishedAt == nil, item.status == .queued || item.status == .paused {
+                    DownloadScheduleEditor(center: center, item: item)
+                }
+
                 if shouldShowMediaFormatRecovery {
                     MediaFormatRecoverySection(item: item, center: center)
                 }
@@ -1266,5 +1270,43 @@ struct DownloadDetailSection<Content: View>: View {
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct DownloadScheduleEditor: View {
+    let center: DownloadCenter
+    let item: DownloadItem
+    @State private var isEditing = false
+    @State private var date = Date.now
+
+    var body: some View {
+        HStack {
+            Button {
+                date = item.scheduledStart ?? Date.now.addingTimeInterval(3600)
+                isEditing = true
+            } label: {
+                if let start = item.scheduledStart {
+                    Label(start.formatted(date: .abbreviated, time: .shortened), systemImage: "clock")
+                } else {
+                    Label("Schedule…", systemImage: "clock")
+                }
+            }
+            .popover(isPresented: $isEditing) {
+                VStack(alignment: .trailing, spacing: 12) {
+                    DatePicker("Start at", selection: $date, in: Date.now...)
+                    Button("Schedule") {
+                        center.setScheduledStart(date, for: item)
+                        isEditing = false
+                    }
+                    .disabled(date <= .now)
+                    .keyboardShortcut(.defaultAction)
+                }
+                .padding()
+            }
+            if item.scheduledStart != nil {
+                Button("Start Now") { center.setScheduledStart(nil, for: item) }
+            }
+        }
+        .buttonStyle(.link)
     }
 }

@@ -3,6 +3,55 @@ import XCTest
 @testable import Harbor
 
 extension HarborModelAndSafetyTests {
+    func testScheduledQueueRestoresOrderAndStartsOnlyWhenDue() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let settings = HarborTestFixtures.makeSettings()
+        settings.startDownloadsAutomatically = false
+        settings.maxConcurrentDownloads = 1
+        let persistence = DownloadPersistence(directoryURL: root)
+        func makeCenter() -> DownloadCenter {
+            DownloadCenter(
+                settings: settings,
+                persistence: persistence,
+                directRecoveryDirectoryURL: root.appendingPathComponent("Recovery"),
+                completedHandoffDirectoryURL: root.appendingPathComponent("Handoffs"),
+                remoteByteCountOperation: { _, _ in 8 }
+            )
+        }
+        let initial = makeCenter()
+        await initial.initializeIfNeeded()
+        for name in ["first.bin", "second.bin"] {
+            try Data("existing".utf8).write(to: root.appendingPathComponent(name))
+            var request = AddDownloadRequest(
+                sourceKind: .directURL, sourceURL: try XCTUnwrap(URL(string: "https://example.test/" + name)),
+                customFilename: nil, destinationFolder: root, shouldStartImmediately: false
+            )
+            request.scheduledStart = Date.now.addingTimeInterval(3600)
+            initial.queueDownload(request)
+        }
+        initial.selectedFilter = .queue
+        initial.moveQueuedDownloads(initial.filteredDownloads, from: [1], to: 0)
+        await initial.shutdownForTermination()
+
+        let restored = makeCenter()
+        await restored.initializeIfNeeded()
+        restored.selectedFilter = .queue
+        let queue = restored.filteredDownloads
+        XCTAssertEqual(queue.map(\.displayName), ["second.bin", "first.bin"])
+        let due = Date.now.addingTimeInterval(0.4)
+        for item in queue { restored.setScheduledStart(due, for: item) }
+        XCTAssertTrue(queue.allSatisfy { $0.status == .queued })
+        for _ in 0..<100 where !restored.filteredDownloads.isEmpty || queue.contains(where: { $0.finishedAt == nil }) {
+            try await Task.sleep(for: .milliseconds(30))
+        }
+        let first = try XCTUnwrap(queue.first?.finishedAt)
+        XCTAssertGreaterThanOrEqual(first, due)
+        XCTAssertLessThanOrEqual(first, try XCTUnwrap(queue.last?.finishedAt))
+        await restored.shutdownForTermination()
+    }
+
     func testMatchingDestinationFileCompletesWithoutDownloading() async throws {
         let fileManager = FileManager.default
         let testRoot = fileManager.temporaryDirectory

@@ -27,13 +27,15 @@ struct HarborApp: App {
         _commandLine = State(initialValue: commandLine)
         _updater = StateObject(wrappedValue: AppUpdater(
             checksForUpdatesOnLaunch: HarborTestRuntime.disablesAutomaticUpdateCheck == false,
-            startsUpdater: HarborApplicationSupport.isRunningUnitTests == false
+            startsUpdater: !HarborApplicationSupport.isRunningUnitTests && !HarborTestRuntime.isUITesting
         ))
         appDelegate.center = center
         appDelegate.startServices = {
             commandLine.updateAccess()
             center.installExternalOpenHandlerIfNeeded()
-            AgentSkillInstaller().updateOwnedCommand(from: Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/harbor"))
+            if !HarborTestRuntime.isUITesting {
+                AgentSkillInstaller().updateOwnedCommand(from: Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/harbor"))
+            }
             Task { await center.initializeIfNeeded() }
         }
     }
@@ -59,12 +61,26 @@ struct HarborApp: App {
                 }
         }
         .handlesExternalEvents(matching: ["*"])
+        .restorationBehavior(HarborTestRuntime.isUITesting ? .disabled : .automatic)
         .defaultSize(width: 1_040, height: 680)
         .defaultPosition(.center)
         .windowToolbarStyle(.unified)
         .windowResizability(.contentMinSize)
         .commands {
             DownloadCommands(center: center, updater: updater)
+        }
+
+        MenuBarExtra(isInserted: Binding(
+            get: { settings.showsMenuBarItem },
+            set: { settings.showsMenuBarItem = $0 }
+        )) {
+            HarborMenu(center: center)
+        } label: {
+            if center.hasActiveDownloads {
+                Text("↓ \(DownloadFormatting.throughputString(center.totalDownloadSpeed))  ↑ \(DownloadFormatting.throughputString(center.totalUploadSpeed))")
+            } else {
+                Image(systemName: "arrow.down.circle").accessibilityLabel("Harbor")
+            }
         }
 
         Settings {

@@ -13,12 +13,6 @@ final class HarborAppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if !HarborApplicationSupport.isRunningUnitTests { startServices?() }
-        guard HarborTestRuntime.isUITesting else { return }
-
-        DispatchQueue.main.async {
-            let windows = NSApp.windows.filter(\.isVisible)
-            windows.dropFirst().forEach { $0.close() }
-        }
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {

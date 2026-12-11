@@ -2,8 +2,7 @@ import Foundation
 
 extension AddDownloadRequest {
     /// Builds one request per supported URL, all sharing the same destination
-    /// folder and start behavior. Skip unsupported URLs and media that has not
-    /// passed metadata validation.
+    /// folder and start behavior. The queue resolves pending media links.
     ///
     /// Used by `AddDownloadSheet` when the source field contains more than one
     /// link, so a pasted list can be queued in a single step.
@@ -14,7 +13,9 @@ extension AddDownloadRequest {
         requestHeaders: [RequestHeader] = [],
         tags: [String] = [],
         mediaMetadata: [URL: MediaDownloadMetadata] = [:],
-        mediaDefaults: MediaDownloadDefaults = .init()
+        mediaDefaults: MediaDownloadDefaults = .init(),
+        pendingMedia: Set<URL> = [],
+        scheduledStart: Date? = nil
     ) -> [AddDownloadRequest] {
         urls.compactMap { url in
             guard let sourceKind = DownloadSourceKind.detect(from: url) else {
@@ -22,8 +23,9 @@ extension AddDownloadRequest {
             }
 
             let metadata = mediaMetadata[url]
-            if AddDownloadMediaResolver.isKnownMediaHost(url), metadata == nil { return nil }
-            if metadata != nil, !requestHeaders.isEmpty { return nil }
+            let isMedia = metadata != nil || pendingMedia.contains(url)
+            if AddDownloadMediaResolver.isKnownMediaHost(url), !isMedia { return nil }
+            if isMedia, !requestHeaders.isEmpty { return nil }
 
             // TODO: Reuse the single-link format picker when batch rows support format overrides.
             let preference: MediaDownloadFormatPreference?
@@ -34,8 +36,8 @@ extension AddDownloadRequest {
                 preference = nil
             }
 
-            return AddDownloadRequest(
-                sourceKind: metadata == nil ? sourceKind : .mediaURL,
+            var request = AddDownloadRequest(
+                sourceKind: isMedia ? .mediaURL : sourceKind,
                 sourceURL: url,
                 customFilename: nil,
                 destinationFolder: destinationFolder,
@@ -45,6 +47,9 @@ extension AddDownloadRequest {
                 mediaFormatPreference: preference,
                 tags: tags
             )
+            request.scheduledStart = scheduledStart
+            if isMedia, metadata == nil { request.mediaOptions = MediaSaveOptions(defaults: mediaDefaults) }
+            return request
         }
     }
 }

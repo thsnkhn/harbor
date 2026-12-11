@@ -1,6 +1,8 @@
 import Foundation
 
 struct AddDownloadRequest: Sendable {
+    var scheduledStart: Date?
+    var mediaOptions: MediaSaveOptions?
     var tags: [String]
     let sourceKind: DownloadSourceKind
     let sourceURL: URL

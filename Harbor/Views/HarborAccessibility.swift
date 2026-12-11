@@ -27,7 +27,6 @@ enum HarborAccessibility {
         "downloads.status.\(downloadID.uuidString.lowercased()).\(status.rawValue)"
     }
 
-    static let addSheet = "add-download.sheet"
     static let addSourceMode = "add-download.source-mode"
     static let addSource = "add-download.source"
     static let addChooseTorrent = "add-download.choose-torrent"

@@ -17,6 +17,7 @@ struct GeneralSettingsTab: View {
                 .accessibilityIdentifier("settings.appearance")
             }
             Section("Behavior") {
+                Toggle("Show Harbor in the menu bar", isOn: $settings.showsMenuBarItem)
                 Toggle("Send download notifications", isOn: $settings.notificationsEnabled)
                 Toggle(
                     "Start at Login",

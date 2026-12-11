@@ -28,7 +28,15 @@ struct AddDownloadSheet: View {
     @State private var tags: [String] = []
 
     let settings: AppSettingsStore
-    private let shouldStartImmediately: Bool
+    private enum StartMode { case now, paused, scheduled }
+    @State private var startMode: StartMode
+    @State private var startDate = Date.now.addingTimeInterval(3600)
+    @State private var mediaName = ""
+    @State private var selectedSubtitles: Set<MediaSubtitle> = []
+    @State private var subtitleFormat: MediaSaveOptions.SubtitleFormat = .vtt
+
+    private var shouldStartImmediately: Bool { startMode == .now }
+    private var scheduledStart: Date? { startMode == .scheduled ? startDate : nil }
     let mediaPreviewProvider: @MainActor (URL) async throws -> MediaDownloadMetadata?
     let torrentPreviewProvider: @MainActor (DownloadSourceKind, URL, [RequestHeader]) async throws -> TorrentContentsPreview
     let onSubmit: @MainActor ([AddDownloadRequest]) -> Void
@@ -84,7 +92,7 @@ struct AddDownloadSheet: View {
     ) {
         self.availableTags = availableTags
         self.settings = settings
-        self.shouldStartImmediately = draft.shouldStartImmediately
+        _startMode = State(initialValue: draft.shouldStartImmediately ? .now : .paused)
         self.mediaPreviewProvider = mediaPreviewProvider
         self.torrentPreviewProvider = torrentPreviewProvider
         self.onSubmit = onSubmit
@@ -97,11 +105,19 @@ struct AddDownloadSheet: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 12) {
             sourceModePicker
-            .frame(width: 220)
-            .frame(maxWidth: .infinity)
-            .accessibilityIdentifier(HarborAccessibility.addSourceMode)
+                .frame(width: 220)
+                .accessibilityIdentifier(HarborAccessibility.addSourceMode)
+                .frame(maxWidth: .infinity, alignment: .center)
+                .overlay(alignment: .trailing) {
+                    if settings.manifestImportEnabled, entryMode == .linkOrMagnet {
+                        Button("Import…", action: chooseManifest)
+                            .help("Import Links from File…")
+                            .accessibilityIdentifier("add.manifest.choose")
+                    }
+                }
+                .disabled(isSubmitting)
 
             Form {
                 Section {
@@ -117,30 +133,25 @@ struct AddDownloadSheet: View {
                             }
                             .accessibilityIdentifier("add.manifest.path")
                         } else {
-                        TextField(
-                            "Source",
-                            text: $sourceURLText,
-                            prompt: Text("Add URL(s) or magnet link"),
-                            axis: .vertical
-                        )
-                        .labelsHidden()
-                        .textFieldStyle(.plain)
-                        .lineLimit(1...8)
-                        .accessibilityIdentifier(HarborAccessibility.addSource)
-                        .focused($focusedField, equals: Field.sourceURL)
-                        .onGeometryChange(for: CGRect.self) { geometry in
-                            geometry.frame(in: .named("add-download-sheet"))
-                        } action: { sourceFieldFrame = $0 }
-                        .onChange(of: sourceURLText) {
-                            cachedBatchEntries = DownloadSourceImportService.textEntries(from: sourceURLText)
-                            scheduleMediaPreviewRefresh()
-                            updateDestinationForDetectedSourceIfNeeded()
-                        }
-
-                        }
-                        if settings.manifestImportEnabled {
-                            Button("Import Links from File…", action: chooseManifest)
-                                .accessibilityIdentifier("add.manifest.choose")
+                            TextField(
+                                "Source",
+                                text: $sourceURLText,
+                                prompt: Text("Add URL(s) or magnet link"),
+                                axis: .vertical
+                            )
+                            .labelsHidden()
+                            .textFieldStyle(.plain)
+                            .lineLimit(1...8)
+                            .accessibilityIdentifier(HarborAccessibility.addSource)
+                            .focused($focusedField, equals: Field.sourceURL)
+                            .onGeometryChange(for: CGRect.self) { geometry in
+                                geometry.frame(in: .named("add-download-sheet"))
+                            } action: { sourceFieldFrame = $0 }
+                            .onChange(of: sourceURLText) {
+                                cachedBatchEntries = DownloadSourceImportService.textEntries(from: sourceURLText)
+                                scheduleMediaPreviewRefresh()
+                                updateDestinationForDetectedSourceIfNeeded()
+                            }
                         }
                         if isReadingManifest {
                             ProgressView("Reading download list…")
@@ -183,15 +194,16 @@ struct AddDownloadSheet: View {
                     }
                 }
                 Section {
-                    destinationPicker
-
                     tagsSection
-
+                    destinationPicker
+                    if startMode == .scheduled {
+                        DatePicker("Start at", selection: $startDate, in: Date.now...)
+                    }
                     advancedSettingsSection
                 }
             }
             .formStyle(.grouped)
-        .harborSurface()
+            .harborSurface()
             .disabled(isSubmitting)
             .padding(.horizontal, -Layout.groupedFormHorizontalExpansion)
 
@@ -201,6 +213,15 @@ struct AddDownloadSheet: View {
             }
 
             HStack {
+                Picker("Start", selection: $startMode) {
+                    Text("Start Now").tag(StartMode.now)
+                    Text("Add Paused").tag(StartMode.paused)
+                    Text("Schedule…").tag(StartMode.scheduled)
+                }
+                .labelsHidden()
+                .fixedSize()
+                .accessibilityIdentifier("add-download.start-mode")
+                .disabled(isSubmitting)
                 Spacer()
 
                 Button(isSubmitting ? "Stop Import" : "Cancel") {
@@ -217,11 +238,7 @@ struct AddDownloadSheet: View {
                     .accessibilityIdentifier(HarborAccessibility.addPreview)
                 }
 
-                Button(addButtonTitle) {
-                    Task {
-                        await submit()
-                    }
-                }
+                Button(addButtonTitle) { submit() }
                 .accessibilityIdentifier(HarborAccessibility.addSubmit)
                 .keyboardShortcut(.defaultAction)
                 .disabled(canSubmit == false || isSubmitting || isReadingManifest)
@@ -229,7 +246,6 @@ struct AddDownloadSheet: View {
         }
         .padding(24)
         .frame(minWidth: 540, idealWidth: 620, maxWidth: 720)
-        .accessibilityIdentifier(HarborAccessibility.addSheet)
         .harborSurface()
         .background(AddDownloadSheetTitleHider())
         .coordinateSpace(name: "add-download-sheet")
@@ -251,6 +267,7 @@ struct AddDownloadSheet: View {
             mediaPreviewTask?.cancel()
             mediaPreviewGeneration += 1
         }
+        .onChange(of: tags) { updateDestinationForDetectedSourceIfNeeded() }
         .onChange(of: settings.manifestImportEnabled) { _, enabled in
             if !enabled { clearManifest() }
         }
@@ -430,6 +447,15 @@ struct AddDownloadSheet: View {
                 }
             }
 
+            if !mediaPreview.isCollection {
+                TextField("Filename", text: $mediaName, prompt: Text(mediaPreview.title))
+                    .multilineTextAlignment(.trailing)
+                    .accessibilityIdentifier("add.media.filename")
+                if !mediaPreview.subtitles.isEmpty {
+                    SubtitlePicker(tracks: mediaPreview.subtitles, selection: $selectedSubtitles, format: $subtitleFormat)
+                }
+            }
+
             if let mediaDefaultsError {
                 Text(mediaDefaultsError)
                     .foregroundStyle(.red)
@@ -441,37 +467,15 @@ struct AddDownloadSheet: View {
 
             if mediaPreview.capabilities.supportsMediaFormatSelection {
                 LabeledContent("Format") {
-                    ScrollView {
-                        Picker("", selection: primaryFormatSelection) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Best available")
-                                Text("Let yt-dlp choose the best available streams")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            .tag(String?.none)
-
-                            ForEach(mediaPreview.capabilities.formatOptions) { format in
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(format.formatTitle)
-                                    Text(format.formatDetails)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
+                    Picker("Format", selection: primaryFormatSelection) {
+                        Text("Best available").tag(String?.none)
+                        ForEach(mediaPreview.capabilities.formatOptions) { format in
+                            Text("\(format.formatTitle) · \(format.formatDetails)")
                                 .tag(Optional(format.id))
-                            }
                         }
-                        .pickerStyle(.radioGroup)
-                        .labelsHidden()
-                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .frame(
-                        minHeight: min(
-                            CGFloat(mediaPreview.capabilities.formatOptions.count + 1) * 40,
-                            220
-                        ),
-                        maxHeight: 220
-                    )
+                    .pickerStyle(.menu)
+                    .labelsHidden()
                 }
 
                 if let selectedFormat {
@@ -511,8 +515,6 @@ struct AddDownloadSheet: View {
                 }
             }
 
-            Toggle("I own this content or have permission to save it", isOn: $hasMediaSavePermission)
-                .accessibilityIdentifier(HarborAccessibility.addMediaPermission)
         } else if let mediaPreviewError {
             LabeledContent("Media") {
                 VStack(alignment: .trailing, spacing: 8) {
@@ -530,7 +532,7 @@ struct AddDownloadSheet: View {
             }
         } else if parsedLinkURL.map(isKnownMediaHost) == true {
             LabeledContent("Media") {
-                Text("Harbor will check this link with yt-dlp.")
+                Text("Ready to queue")
                     .foregroundStyle(.secondary)
             }
         } else if canTryAsMedia {
@@ -540,6 +542,10 @@ struct AddDownloadSheet: View {
                 }
                 .accessibilityIdentifier(HarborAccessibility.addTryAsMedia)
             }
+        }
+        if mediaPreview != nil || parsedLinkURL.map(isKnownMediaHost) == true {
+            Toggle("I own this content or have permission to save it", isOn: $hasMediaSavePermission)
+                .accessibilityIdentifier(HarborAccessibility.addMediaPermission)
         }
     }
 
@@ -609,7 +615,7 @@ struct AddDownloadSheet: View {
                 }
                 .fixedSize()
 
-                if destinationPath != sourceAwareDefaultDestinationPath {
+                if hasCustomizedDestination {
                     Button("Use Default") {
                         destinationPath = sourceAwareDefaultDestinationPath
                         hasCustomizedDestination = false
@@ -694,6 +700,7 @@ struct AddDownloadSheet: View {
     }
 
     private var sourceAwareDefaultDestinationPath: String {
+        if let folder = settings.destinationForTags(tags) { return folder.path }
         switch entryMode {
         case .torrentFile:
             return settings.torrentDestinationPath
@@ -722,12 +729,12 @@ struct AddDownloadSheet: View {
     }
 
     private var canSubmit: Bool {
+        if let scheduledStart, scheduledStart <= .now { return false }
         switch entryMode {
         case .linkOrMagnet:
             if manifestURL != nil, manifest == nil { return false }
             if isBatchEntry {
-                return readyBatchURLs.isEmpty == false && isResolvingMedia == false
-                    && (batchMedia.isEmpty || hasMediaSavePermission)
+                return !readyBatchURLs.isEmpty && (hasMediaSavePermission || !readyBatchURLs.contains(where: requiresBatchMediaResolution))
             }
 
             let trimmedURL = sourceURLText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -747,11 +754,8 @@ struct AddDownloadSheet: View {
                     && mediaDefaultsError == nil
             }
 
-            if isResolvingMedia {
-                return false
-            }
-
-            return isKnownMediaHost(parsedURL) == false
+            if isKnownMediaHost(parsedURL) { return hasMediaSavePermission }
+            return !isResolvingMedia
 
         case .torrentFile:
             guard let torrentFileURL else {
@@ -782,8 +786,8 @@ struct AddDownloadSheet: View {
     private var readyBatchURLs: [URL] {
         parsedBatchURLs.filter { url in
             !MediaFireSourceResolver.isFolderURL(url)
-                && batchErrors[url] == nil && batchDefaultError(for: url) == nil && (!requiresBatchMediaResolution(url) || batchMedia[url] != nil)
-                && (batchMedia[url] == nil || requestHeaders.isEmpty)
+                && batchErrors[url] == nil && batchDefaultError(for: url) == nil
+                && (!requiresBatchMediaResolution(url) || requestHeaders.isEmpty)
         }
     }
 
@@ -803,9 +807,11 @@ struct AddDownloadSheet: View {
         }
         if let error = batchErrors[url] ?? batchDefaultError(for: url) { return error }
         if MediaFireSourceResolver.isFolderURL(url) { return String(localized: "Load this folder separately to list its files.") }
-        if requiresBatchMediaResolution(url), batchMedia[url] == nil { return String(localized: "Checking…") }
-        if batchMedia[url] != nil, !requestHeaders.isEmpty {
+        if requiresBatchMediaResolution(url), !requestHeaders.isEmpty {
             return String(localized: "Remove request headers to add media downloads.")
+        }
+        if requiresBatchMediaResolution(url), batchMedia[url] == nil {
+            return String(localized: "Check in queue")
         }
         return batchMedia[url] == nil ? String(localized: "Ready") : String(localized: "Media ready")
     }
@@ -871,7 +877,7 @@ struct AddDownloadSheet: View {
                 Button("Try as Media") { tryAsMedia() }
                     .accessibilityIdentifier(HarborAccessibility.addTryAsMedia)
             }
-            if !batchMedia.isEmpty {
+            if parsedBatchURLs.contains(where: requiresBatchMediaResolution) {
                 Toggle("I own this content or have permission to save it", isOn: $hasMediaSavePermission)
             }
             if !batchErrors.isEmpty {
@@ -972,8 +978,8 @@ struct AddDownloadSheet: View {
     }
 
     @MainActor
-    private func submit() async {
-        guard isSubmitting == false else {
+    private func submit() {
+        guard canSubmit, !isSubmitting else {
             return
         }
         if manifest != nil {
@@ -987,7 +993,7 @@ struct AddDownloadSheet: View {
         validationMessage = nil
         mediaPreviewTask?.cancel()
         mediaPreviewGeneration += 1
-        let generation = mediaPreviewGeneration
+        isResolvingMedia = false
 
         if entryMode == .linkOrMagnet, isBatchEntry {
             let folderURL = URL(fileURLWithPath: destinationPath, isDirectory: true)
@@ -997,7 +1003,8 @@ struct AddDownloadSheet: View {
                 shouldStartImmediately: shouldStartImmediately,
                 requestHeaders: requestHeaders,
                 mediaMetadata: batchMedia,
-                mediaDefaults: settings.mediaDefaults
+                mediaDefaults: settings.mediaDefaults,
+                pendingMedia: Set(readyBatchURLs.filter(requiresBatchMediaResolution))
             )
 
             guard requests.isEmpty == false else {
@@ -1030,53 +1037,12 @@ struct AddDownloadSheet: View {
 
             sourceURL = parsedURL
 
-            let resolvedMediaPreview: MediaDownloadMetadata?
-            if detectedKind == .directURL {
-                if let mediaPreview {
-                    resolvedMediaPreview = mediaPreview
-                } else if isKnownMediaHost(parsedURL) {
-                    resolvedMediaPreview = await resolveMediaPreview(
-                        for: parsedURL,
-                        showErrors: true,
-                        generation: generation
-                    )
-                } else {
-                    resolvedMediaPreview = nil
-                }
-            } else {
-                resolvedMediaPreview = nil
-            }
-
-            if detectedKind == .directURL,
-               let metadata = resolvedMediaPreview,
-               metadata.supportsMediaDownload {
-                guard hasMediaSavePermission else {
-                    validationMessage = String(
-                        localized: "add.validation.mediaPermission",
-                        defaultValue: "Confirm that you own this content or have permission to save it.",
-                        comment: "Validation message shown when a media URL is detected but permission has not been confirmed."
-                    )
-                    return
-                }
-
-                guard mediaDefaultsError == nil else {
-                    validationMessage = mediaDefaultsError
-                    return
-                }
+            if detectedKind == .directURL, mediaPreview != nil || isKnownMediaHost(parsedURL) {
+                guard hasMediaSavePermission, mediaDefaultsError == nil else { return }
                 sourceKind = .mediaURL
-                requestMediaMetadata = metadata
-                requestMediaFormatPreference = mediaFormatPreference
+                requestMediaMetadata = mediaPreview
+                requestMediaFormatPreference = mediaPreview == nil ? nil : mediaFormatPreference
             } else {
-                if isKnownMediaHost(parsedURL) {
-                    validationMessage = mediaPreviewError ?? String(
-                        localized: "add.validation.mediaUnavailable",
-                        defaultValue: "yt-dlp couldn’t verify downloadable media for this link.",
-                        comment: "Validation message shown when a known media site does not provide verified downloadable media."
-                    )
-                    focusedField = .sourceURL
-                    return
-                }
-
                 sourceKind = detectedKind
             }
 
@@ -1106,7 +1072,7 @@ struct AddDownloadSheet: View {
             return
         }
 
-        let request = AddDownloadRequest(
+        var request = AddDownloadRequest(
             sourceKind: sourceKind,
             sourceURL: sourceURL,
             customFilename: nil,
@@ -1119,6 +1085,19 @@ struct AddDownloadSheet: View {
                 && downloadsTorrentPiecesSequentially
         )
 
+        if sourceKind == .mediaURL {
+            let name = MediaSaveOptions.filenameStem(mediaName)
+            guard MediaSaveOptions.validFilename(name) else {
+                validationMessage = String(localized: "Use a shorter filename without a leading dot, colon, or slash.")
+                return
+            }
+            request.mediaOptions = MediaSaveOptions(
+                filename: name.isEmpty ? nil : name,
+                defaults: mediaPreview == nil ? settings.mediaDefaults : nil,
+                subtitles: selectedSubtitles.sorted { $0.code < $1.code },
+                subtitleFormat: subtitleFormat
+            )
+        }
         submitRequests([request])
     }
 
@@ -1128,6 +1107,7 @@ struct AddDownloadSheet: View {
         let requests = requests.map { request in
             var request = request
             request.tags = tags
+            request.scheduledStart = scheduledStart
             return request
         }
         if requests.contains(where: {
@@ -1414,6 +1394,9 @@ struct AddDownloadSheet: View {
     private func resetMediaPreview() {
         isLoadingMediaFireFolder = false
         mediaPreview = nil
+        mediaName = ""
+        selectedSubtitles.removeAll()
+        subtitleFormat = .vtt
         mediaDefaultsError = nil
         mediaPreviewError = nil
         isResolvingMedia = false
@@ -1476,6 +1459,9 @@ struct AddDownloadSheet: View {
             pendingSensitiveTorrentAction = .manifest
             return
         }
+        mediaPreviewTask?.cancel()
+        mediaPreviewGeneration += 1
+        isResolvingMedia = false
         isSubmitting = true
         importedCount = 0
         let folder = URL(fileURLWithPath: destinationPath, isDirectory: true)
@@ -1490,7 +1476,9 @@ struct AddDownloadSheet: View {
                     requestHeaders: requestHeaders,
                     tags: tags,
                     mediaMetadata: batchMedia,
-                    mediaDefaults: settings.mediaDefaults
+                    mediaDefaults: settings.mediaDefaults,
+                    pendingMedia: Set(urls[start..<min(start + 32, urls.count)].filter(requiresBatchMediaResolution)),
+                    scheduledStart: scheduledStart
                 )
                 if let onImport { await onImport(requests) }
                 else { onSubmit(requests) }
@@ -1577,6 +1565,51 @@ private struct AdvancedSettingsDisclosureStyle: DisclosureGroupStyle {
             if configuration.isExpanded {
                 configuration.content
             }
+        }
+    }
+}
+
+private struct SubtitlePicker: View {
+    let tracks: [MediaSubtitle]
+    @Binding var selection: Set<MediaSubtitle>
+    @Binding var format: MediaSaveOptions.SubtitleFormat
+
+    var body: some View {
+        LabeledContent("Subtitles") {
+            if !selection.isEmpty {
+                Picker("Subtitle Format", selection: $format) {
+                    ForEach(MediaSaveOptions.SubtitleFormat.allCases, id: \.self) { format in
+                        Text(format.rawValue.uppercased()).tag(format)
+                    }
+                }
+                .labelsHidden()
+                .fixedSize()
+            }
+            Menu {
+                ForEach([false, true], id: \.self) { automatic in
+                    let group = tracks.filter { $0.automatic == automatic }
+                    if !group.isEmpty {
+                        Section(automatic ? "Automatic Captions" : "Creator Subtitles") {
+                            ForEach(group) { track in
+                                Toggle(isOn: Binding(
+                                    get: { selection.contains(track) },
+                                    set: { selected in
+                                        if selected { selection.insert(track) }
+                                        else { selection.remove(track) }
+                                    }
+                                )) {
+                                    Text(Locale.current.localizedString(forIdentifier: track.code) ?? track.code)
+                                }
+                            }
+                        }
+                    }
+                }
+            } label: {
+                Text(selection.isEmpty ? "None" : selection.map(\.code).sorted().joined(separator: ", "))
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: 200)
+            .accessibilityIdentifier("add.media.subtitles")
         }
     }
 }

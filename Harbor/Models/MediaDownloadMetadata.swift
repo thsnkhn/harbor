@@ -660,7 +660,39 @@ struct MediaDownloadCapabilities: Codable, Equatable, Sendable {
     }
 }
 
+nonisolated struct MediaSaveOptions: Codable, Sendable {
+    var filename: String?
+    var defaults: MediaDownloadDefaults?
+    var subtitles: [MediaSubtitle] = []
+    var subtitleFormat: SubtitleFormat = .vtt
+
+    enum SubtitleFormat: String, Codable, CaseIterable {
+        case vtt, srt
+    }
+
+    static func filenameStem(_ input: String) -> String {
+        let name = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        // The final container depends on the format that yt-dlp selects.
+        let mediaExtensions = ["mp4", "m4v", "mov", "mkv", "webm", "mp3", "m4a", "opus", "flac", "ogg", "wav"]
+        let path = name as NSString
+        return mediaExtensions.contains(path.pathExtension.lowercased()) ? path.deletingPathExtension : name
+    }
+
+    static func validFilename(_ name: String) -> Bool {
+        !name.hasPrefix(".") && name.utf8.count <= 160
+            && name.rangeOfCharacter(from: CharacterSet(charactersIn: "/:\\").union(.controlCharacters)) == nil
+    }
+}
+
+nonisolated struct MediaSubtitle: Codable, Hashable, Identifiable, Sendable {
+    let code: String
+    let automatic: Bool
+    var id: String { code }
+}
+
 struct MediaDownloadMetadata: Codable, Equatable, Sendable {
+    // Language choices are preview data. Persist only the tracks the user selected.
+    var subtitles: [MediaSubtitle] = []
     let title: String
     let platform: String
     let extractorKey: String?
@@ -800,7 +832,7 @@ enum MediaDownloadMetadataParser {
         let expectedBytes = max(payload.expectedBytes, entries.map(\.expectedBytes).max() ?? 0)
         let title = payload.bestTitle ?? sourceURL.host ?? "Media Download"
 
-        return MediaDownloadMetadata(
+        var metadata = MediaDownloadMetadata(
             title: title,
             platform: payload.platform ?? sourceURL.host ?? "Media",
             extractorKey: payload.extractorKey,
@@ -811,6 +843,14 @@ enum MediaDownloadMetadataParser {
             entryCount: entryCount,
             capabilities: capabilities
         )
+        let manual = Set(payload.subtitles?.keys.map(\.stringValue) ?? [])
+        let automatic = Set(payload.automaticCaptions?.keys.map(\.stringValue) ?? []).subtracting(manual)
+        metadata.subtitles = (manual.sorted() + automatic.sorted()).compactMap { code in
+            guard code != "live_chat", code != "all",
+                  code.wholeMatch(of: /[a-zA-Z0-9][a-zA-Z0-9_-]*/) != nil else { return nil }
+            return MediaSubtitle(code: code, automatic: automatic.contains(code))
+        }
+        return metadata
     }
 
     private nonisolated static func mediaType(
@@ -1026,6 +1066,24 @@ private nonisolated struct YTDLPInfoPayload: Decodable {
     let acodec: String?
     let hasDRM: YTDLPDRMStatus?
     let entries: [YTDLPInfoEntryPayload]?
+    let subtitles: SubtitleLanguages?
+    let automaticCaptions: SubtitleLanguages?
+
+    // Skip the per-track URLs and signed request data in the extractor response.
+    struct SubtitleLanguages: Decodable {
+        let keys: [CodingKeyValue]
+
+        struct CodingKeyValue: CodingKey {
+            let stringValue: String
+            var intValue: Int? { nil }
+            init(stringValue: String) { self.stringValue = stringValue }
+            init?(intValue: Int) { return nil }
+        }
+
+        init(from decoder: Decoder) throws {
+            keys = try decoder.container(keyedBy: CodingKeyValue.self).allKeys
+        }
+    }
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -1046,6 +1104,8 @@ private nonisolated struct YTDLPInfoPayload: Decodable {
         case acodec
         case hasDRM = "has_drm"
         case entries
+        case subtitles
+        case automaticCaptions = "automatic_captions"
     }
 
     nonisolated var bestTitle: String? {

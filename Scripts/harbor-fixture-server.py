@@ -217,12 +217,15 @@ class FixtureHandler(http.server.BaseHTTPRequestHandler):
                 extra_headers={"Content-Disposition": 'attachment; filename="Harbor Browser Fixture.bin"'},
             )
         elif path == "/media/page":
-            html = f"""<!doctype html><html><head>
+            html = """<!doctype html><html><head>
             <title>Harbor Synthetic Media</title>
-            <meta property="og:title" content="Harbor Synthetic Media">
-            <meta property="og:video" content="{self.state.base_url}/media/sample.mp4">
-            </head><body><video controls src="/media/sample.mp4"></video></body></html>""".encode()
+            </head><body><video controls src="/media/sample.mp4">
+            <track kind="subtitles" src="/media/en.vtt" srclang="en" label="English">
+            </video></body></html>""".encode()
             self._send_bytes(html, "text/html", send_body=send_body)
+        elif path == "/media/en.vtt":
+            self._send_bytes(b"WEBVTT\n\n00:00:00.000 --> 00:00:00.300\nHarbor test\n",
+                             "text/vtt", send_body=send_body)
         elif path == "/media/sample.mp4" and self.state.media_path:
             self._send_ranged(self.state.media_path.read_bytes(), "video/mp4", send_body)
         elif path.startswith("/torrents/") and path in self.state.torrents:

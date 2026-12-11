@@ -1,3 +1,4 @@
+import AppKit
 import CryptoKit
 import Foundation
 import XCTest
@@ -105,6 +106,12 @@ class HarborUITestCase: XCTestCase {
         ] + extraArguments
         app.launchEnvironment["HARBOR_FIXTURE_BASE_URL"] = fixtureBaseURL.absoluteString
         app.launch()
+        // XCTest can launch Harbor without sending the Dock's reopen event.
+        if !app.windows.firstMatch.exists,
+           let running = NSRunningApplication.runningApplications(withBundleIdentifier: "co.hapy.harbor").first,
+           let url = running.bundleURL {
+            NSWorkspace.shared.openApplication(at: url, configuration: .init())
+        }
 
         XCTAssertTrue(
             app.windows.firstMatch.waitForExistence(timeout: 15),
@@ -132,9 +139,9 @@ class HarborUITestCase: XCTestCase {
         source.click()
         source.typeText(url.absoluteString)
 
-        let startToggle = addDownloadPage.startImmediately
-        if startToggle.exists, (startToggle.value as? Int == 1) != startImmediately {
-            startToggle.click()
+        if !startImmediately {
+            addDownloadPage.startMode.click()
+            app.menuItems["Add Paused"].firstMatch.click()
         }
 
         let submit = addDownloadPage.submit

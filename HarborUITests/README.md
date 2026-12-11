@@ -20,7 +20,7 @@ Run one UI test again:
 
 ```sh
 HARBOR_UI_CONFIRM_NO_RUNNING_HARBOR=YES \
-HARBOR_ONLY_TESTING=HarborUITests/HarborLaunchUITests/testLaunchNavigationSearchAndAddSheet \
+HARBOR_ONLY_TESTING=HarborUITests/HarborLaunchUITests/testLaunchAndAddSheet \
 Scripts/run-test-suite.sh ui
 ```
 

@@ -34,7 +34,7 @@ final class HarborSettingsUITests: HarborUITestCase {
             selectSettingsPane(pane)
             XCTAssertTrue(app.scrollViews["settings.\(pane)"].firstMatch.waitForExistence(timeout: 5))
         }
-        XCTAssertTrue(app.staticTexts["Extensions are experimental. More features are coming."].exists)
+        XCTAssertTrue(app.buttons["settings.extensions.safari.manage"].firstMatch.isHittable)
     }
 
     func testNetworkPaneOffersTorrentInterfaceBinding() {

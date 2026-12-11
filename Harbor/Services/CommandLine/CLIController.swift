@@ -120,7 +120,7 @@ final class CLIController {
             return torrentSnapshot(try await center.previewTorrentContents(sourceKind: kind, sourceURL: url, requestHeaders: headers))
         case "import":
             try count(tail, 1)
-            guard settings.manifestImportEnabled else { throw invalid("Enable manifest import in Settings > Extensions first.") }
+            guard settings.manifestImportEnabled else { throw invalid("Enable manifest import in Settings > Downloads first.") }
             let manifest = try await DownloadManifestImportService.read(URL(fileURLWithPath: tail[0]))
             var ids: [String] = []
             // Return partial progress on failure so callers never blindly reimport a batch.
@@ -238,7 +238,9 @@ final class CLIController {
         try JSONEncoder().encode(receipts).write(to: receiptURL, options: .atomic)
     }
     private func request(url: URL, kind: DownloadSourceKind, options: [String: Any]) async throws -> AddDownloadRequest {
+        let tags = DownloadTags.normalized((options["tags"] as? String)?.split(separator: ",").map(String.init) ?? [])
         let destination = (options["destination"] as? String).map { URL(fileURLWithPath: $0, isDirectory: true) }
+            ?? settings.destinationForTags(tags)
             ?? (kind.usesAria2 ? settings.torrentDestinationURL : settings.defaultDestinationURL)
         var directory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: destination.path, isDirectory: &directory), directory.boolValue,
@@ -247,7 +249,8 @@ final class CLIController {
         if kind == .mediaURL && !headers.isEmpty { throw invalid("Media request headers are not supported.") }
         var metadata: MediaDownloadMetadata?
         var preference: MediaDownloadFormatPreference?
-        if kind == .mediaURL {
+        let name = options["name"] as? String
+        if kind == .mediaURL, options["format"] != nil || name != nil {
             metadata = try await center.previewMediaDownload(for: url)
             guard let metadata else { throw invalid("No media was found.") }
             preference = try mediaPreference(options["format"] as? String, metadata: metadata)
@@ -261,12 +264,22 @@ final class CLIController {
             selection = TorrentFileSelection.partial(selectedIndexes: indexes, in: result); preview = result
         }
         if options["sequential"] as? Bool == true && !kind.usesAria2 { throw invalid("sequential requires a torrent.") }
-        return AddDownloadRequest(sourceKind: kind, sourceURL: url, customFilename: options["name"] as? String,
+        var request = AddDownloadRequest(sourceKind: kind, sourceURL: url, customFilename: name,
             destinationFolder: destination, shouldStartImmediately: options["paused"] as? Bool != true && (options["start"] as? Bool == true || settings.startDownloadsAutomatically),
             requestHeaders: headers, mediaMetadata: metadata, mediaFormatPreference: preference,
             torrentFileSelection: selection, downloadsTorrentPiecesSequentially: options["sequential"] as? Bool == true,
             preparedTorrentMetainfo: preview?.metainfoData, torrentMetadataName: preview?.name,
-            tags: (options["tags"] as? String)?.split(separator: ",").map(String.init) ?? [])
+            tags: tags)
+        if kind == .mediaURL {
+            let stem = MediaSaveOptions.filenameStem(name ?? "")
+            if !stem.isEmpty {
+                guard metadata?.isCollection == false else { throw invalid("A collection cannot use a single filename.") }
+                guard MediaSaveOptions.validFilename(stem) else { throw invalid("Invalid media filename.") }
+            }
+            request.mediaOptions = MediaSaveOptions(filename: stem.isEmpty ? nil : stem,
+                                                    defaults: metadata == nil ? settings.mediaDefaults : nil)
+        }
+        return request
     }
     private func source(_ args: [String], options: [String: Any]) throws -> (URL, DownloadSourceKind) {
         guard args.count <= 1, (args.first == nil) != (options["source"] == nil),

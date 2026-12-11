@@ -1,6 +1,6 @@
 import Foundation
 
-enum MediaPreferredFormat: String, CaseIterable, Identifiable, Sendable {
+enum MediaPreferredFormat: String, CaseIterable, Identifiable, Codable, Sendable {
     case bestAvailable
     case mp4Compatible
 
@@ -13,7 +13,7 @@ enum MediaPreferredFormat: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-enum MediaMaximumResolution: Int, CaseIterable, Identifiable, Sendable {
+enum MediaMaximumResolution: Int, CaseIterable, Identifiable, Codable, Sendable {
     case bestAvailable = 0
     case ultraHD = 2160
     case fullHD = 1080
@@ -26,7 +26,7 @@ enum MediaMaximumResolution: Int, CaseIterable, Identifiable, Sendable {
 }
 
 /// Resolve defaults against the source catalog, then retain the normal per-download selection.
-struct MediaDownloadDefaults: Equatable, Sendable {
+struct MediaDownloadDefaults: Codable, Equatable, Sendable {
     var format: MediaPreferredFormat = .bestAvailable
     var maximumResolution: MediaMaximumResolution = .bestAvailable
 

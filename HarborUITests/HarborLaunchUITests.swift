@@ -2,22 +2,21 @@ import XCTest
 
 @MainActor
 final class HarborLaunchUITests: HarborUITestCase {
-    func testLaunchNavigationSearchAndAddSheet() {
+    func testLaunchAndAddSheet() {
         launchHarbor()
 
         XCTAssertEqual(app.windows.count, 1, "Harbor must open one window during UI tests")
         XCTAssertTrue(app.staticTexts["No Downloads Yet"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["toolbar.new-download"].exists)
-        XCTAssertTrue(app.outlines["harbor.sidebar"].exists || app.otherElements["harbor.sidebar"].exists)
 
         openAddSheet()
         let sourceMode = app.descendants(matching: .any)["add-download.source-mode"].firstMatch
         XCTAssertTrue(sourceMode.waitForExistence(timeout: 5))
-        XCTAssertTrue(sourceMode.isHittable)
+        XCTAssertEqual(sourceMode.frame.midX, addDownloadPage.sheet.frame.midX, accuracy: 2)
         XCTAssertTrue(app.textFields["add-download.source"].exists)
         XCTAssertTrue(app.buttons["add-download.submit"].exists)
         app.buttons["add-download.cancel"].click()
-        XCTAssertFalse(app.otherElements["add-download.sheet"].waitForExistence(timeout: 1))
+        XCTAssertFalse(addDownloadPage.sheet.waitForExistence(timeout: 1))
     }
 
     func testBatchEntryShowsReadyDuplicateAndUnsupportedCounts() {

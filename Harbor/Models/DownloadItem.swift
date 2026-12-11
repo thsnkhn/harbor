@@ -154,6 +154,9 @@ struct DownloadRecord: Codable, Sendable {
     let wasSuspendedForNetworkBinding: Bool
     let removeOriginalTorrentAfterImport: Bool
     let completionNotificationDelivered: Bool
+    let queuePosition: Int?
+    let scheduledStart: Date?
+    let mediaOptions: MediaSaveOptions?
     let tags: [String]
     let activityEvents: [DownloadActivityEvent]
 
@@ -196,6 +199,9 @@ struct DownloadRecord: Codable, Sendable {
         case wasSuspendedForNetworkBinding
         case removeOriginalTorrentAfterImport
         case completionNotificationDelivered
+        case queuePosition
+        case scheduledStart
+        case mediaOptions
         case tags
         case activityEvents
     }
@@ -239,6 +245,9 @@ struct DownloadRecord: Codable, Sendable {
         wasSuspendedForNetworkBinding: Bool = false,
         removeOriginalTorrentAfterImport: Bool = false,
         completionNotificationDelivered: Bool? = nil,
+        queuePosition: Int? = nil,
+        scheduledStart: Date? = nil,
+        mediaOptions: MediaSaveOptions? = nil,
         tags: [String] = [],
         activityEvents: [DownloadActivityEvent] = []
     ) {
@@ -281,6 +290,9 @@ struct DownloadRecord: Codable, Sendable {
         self.wasSuspendedForNetworkBinding = wasSuspendedForNetworkBinding
         self.removeOriginalTorrentAfterImport = removeOriginalTorrentAfterImport
         self.completionNotificationDelivered = completionNotificationDelivered ?? (status == .completed)
+        self.queuePosition = queuePosition
+        self.scheduledStart = scheduledStart
+        self.mediaOptions = mediaOptions
         self.tags = DownloadTags.normalized(tags)
         self.activityEvents = activityEvents
     }
@@ -356,6 +368,9 @@ struct DownloadRecord: Codable, Sendable {
             Bool.self,
             forKey: .completionNotificationDelivered
         ) ?? (status == .completed)
+        self.queuePosition = try container.decodeIfPresent(Int.self, forKey: .queuePosition)
+        self.scheduledStart = try container.decodeIfPresent(Date.self, forKey: .scheduledStart)
+        self.mediaOptions = try container.decodeIfPresent(MediaSaveOptions.self, forKey: .mediaOptions)
         self.tags = DownloadTags.normalized(try container.decodeIfPresent([String].self, forKey: .tags) ?? [])
         self.activityEvents = try container.decodeIfPresent([DownloadActivityEvent].self, forKey: .activityEvents) ?? []
     }
@@ -416,6 +431,9 @@ final class DownloadItem: Identifiable {
     var wasSuspendedForNetworkBinding: Bool
     var removeOriginalTorrentAfterImport: Bool
     var completionNotificationDelivered: Bool
+    var queuePosition: Int?
+    var scheduledStart: Date?
+    var mediaOptions: MediaSaveOptions?
     var tags: [String]
     var activityEvents: [DownloadActivityEvent]
 
@@ -461,6 +479,9 @@ final class DownloadItem: Identifiable {
         wasSuspendedForNetworkBinding: Bool = false,
         removeOriginalTorrentAfterImport: Bool = false,
         completionNotificationDelivered: Bool? = nil,
+        queuePosition: Int? = nil,
+        scheduledStart: Date? = nil,
+        mediaOptions: MediaSaveOptions? = nil,
         tags: [String] = [],
         activityEvents: [DownloadActivityEvent] = []
     ) {
@@ -506,6 +527,9 @@ final class DownloadItem: Identifiable {
         self.wasSuspendedForNetworkBinding = wasSuspendedForNetworkBinding
         self.removeOriginalTorrentAfterImport = removeOriginalTorrentAfterImport
         self.completionNotificationDelivered = completionNotificationDelivered ?? (status == .completed)
+        self.queuePosition = queuePosition
+        self.scheduledStart = scheduledStart
+        self.mediaOptions = mediaOptions
         self.tags = DownloadTags.normalized(tags)
         self.activityEvents = activityEvents
 
@@ -560,6 +584,9 @@ final class DownloadItem: Identifiable {
             wasSuspendedForNetworkBinding: record.wasSuspendedForNetworkBinding,
             removeOriginalTorrentAfterImport: record.removeOriginalTorrentAfterImport,
             completionNotificationDelivered: record.completionNotificationDelivered,
+            queuePosition: record.queuePosition,
+            scheduledStart: record.scheduledStart,
+            mediaOptions: record.mediaOptions,
             tags: record.tags,
             activityEvents: record.activityEvents
         )
@@ -605,7 +632,16 @@ final class DownloadItem: Identifiable {
         wasSuspendedForNetworkBinding = record.wasSuspendedForNetworkBinding
         removeOriginalTorrentAfterImport = record.removeOriginalTorrentAfterImport
         completionNotificationDelivered = record.completionNotificationDelivered
+        queuePosition = record.queuePosition
+        scheduledStart = record.scheduledStart
+        mediaOptions = record.mediaOptions
         activityEvents = record.activityEvents
+    }
+
+    static func precedesInQueue(_ lhs: DownloadItem, _ rhs: DownloadItem) -> Bool {
+        let left = lhs.queuePosition ?? .max
+        let right = rhs.queuePosition ?? .max
+        return left == right ? lhs.createdAt < rhs.createdAt : left < right
     }
 
     var displayName: String {
@@ -636,6 +672,7 @@ final class DownloadItem: Identifiable {
         if let fileLocationURL {
             return fileLocationURL.lastPathComponent
         }
+        if let name = mediaOptions?.filename { return name }
 
         if let metadataName, metadataName.isEmpty == false {
             return metadataName
@@ -810,10 +847,11 @@ final class DownloadItem: Identifiable {
 
     var canPause: Bool {
         status == .preparing || status == .waitingToRetry || status == .downloading || status == .seeding
+            || (status == .queued && scheduledStart != nil)
     }
 
     var canResume: Bool {
-        status == .paused || status == .failed || status == .queued
+        status == .paused || status == .failed || (status == .queued && scheduledStart == nil)
     }
 
     func makeRecord() -> DownloadRecord {
@@ -856,6 +894,9 @@ final class DownloadItem: Identifiable {
             wasSuspendedForNetworkBinding: wasSuspendedForNetworkBinding,
             removeOriginalTorrentAfterImport: removeOriginalTorrentAfterImport,
             completionNotificationDelivered: completionNotificationDelivered,
+            queuePosition: queuePosition,
+            scheduledStart: scheduledStart,
+            mediaOptions: mediaOptions,
             tags: tags,
             activityEvents: activityEvents
         )

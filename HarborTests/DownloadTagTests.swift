@@ -36,7 +36,7 @@ final class DownloadTagTests: XCTestCase {
     }
 
     func testStatusSearchAndTagIntersectionPrunesSelection() {
-        let center = makeCenter()
+        let center = makeCenter(settings: HarborTestFixtures.makeSettings())
         let first = makeItem(tags: ["Work", "video"])
         let second = makeItem(tags: ["Work"], status: .completed)
         center.downloads = [first, second]
@@ -56,7 +56,10 @@ final class DownloadTagTests: XCTestCase {
     }
 
     func testRenameMergeDeleteAndCanonicalCasing() {
-        let center = makeCenter()
+        let settings = HarborTestFixtures.makeSettings()
+        settings.tagFolders = ["work": "/tmp/work", "video": "/tmp/video"]
+        XCTAssertEqual(settings.destinationForTags(["Other", "Work", "Video"])?.path, "/tmp/work")
+        let center = makeCenter(settings: settings)
         let first = makeItem(tags: ["Work", "home"])
         let second = makeItem(tags: ["home"])
         center.downloads = [first, second]
@@ -67,7 +70,9 @@ final class DownloadTagTests: XCTestCase {
         XCTAssertEqual(first.tags, ["home"])
         XCTAssertEqual(second.tags, ["home", "video"])
         XCTAssertEqual(center.selectedTags, ["home"])
+        XCTAssertEqual(settings.destinationForTags(["Home"])?.path, "/tmp/work")
         center.deleteTag("home")
+        XCTAssertNil(settings.destinationForTags(["home"]))
         XCTAssertEqual(first.tags, [])
         XCTAssertEqual(center.availableTags, ["video"])
         XCTAssertTrue(center.selectedTags.isEmpty)
@@ -79,10 +84,10 @@ final class DownloadTagTests: XCTestCase {
                      status: status, tags: tags)
     }
 
-    private func makeCenter() -> DownloadCenter {
+    private func makeCenter(settings: AppSettingsStore) -> DownloadCenter {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("HarborTagTests-\(UUID())")
         addTeardownBlock { try? FileManager.default.removeItem(at: root) }
-        return DownloadCenter(settings: HarborTestFixtures.makeSettings(),
+        return DownloadCenter(settings: settings,
                               persistence: DownloadPersistence(directoryURL: root),
                               recordSaveOperation: { _, _, _ in })
     }

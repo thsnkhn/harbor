@@ -273,6 +273,7 @@ actor MediaDownloadService {
         destinationFolder: URL,
         metadata: MediaDownloadMetadata?,
         formatPreference: MediaDownloadFormatPreference,
+        options: MediaSaveOptions? = nil,
         outputConflictIdentifier: UUID? = nil,
         speedLimitBytesPerSecond: Int64? = nil
     ) async throws -> Int32 {
@@ -320,12 +321,6 @@ actor MediaDownloadService {
                 startingDownloads.removeValue(forKey: id)
             }
         }
-        let effectiveOutputIdentifier = Self.outputIdentifier(
-            requested: outputConflictIdentifier,
-            downloadID: id,
-            hasCompetingDestination: hasCompetingDestination
-        )
-
         let runtime = try resolvedRuntime()
         let temporaryFolder = temporaryFolder(for: id)
         try await cleanupOrphanedMediaProcessesIfNeeded()
@@ -387,6 +382,18 @@ actor MediaDownloadService {
             preexistingDestinationFiles: preexistingDestinationFiles
         )
 
+        let filename = metadata?.isCollection == true ? nil : options?.filename
+        let nameTaken = filename.map { name in
+            preexistingDestinationFiles.keys.contains { path in
+                let stem = URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent
+                return stem.caseInsensitiveCompare(name) == .orderedSame
+            }
+        } ?? false
+        let effectiveOutputIdentifier = Self.outputIdentifier(
+            requested: outputConflictIdentifier,
+            downloadID: id,
+            hasCompetingDestination: hasCompetingDestination || nameTaken
+        )
         let arguments = try Self.downloadArguments(
             runtime: runtime,
             sourceURL: sourceURL,
@@ -395,14 +402,33 @@ actor MediaDownloadService {
             metadata: metadata,
             formatPreference: formatPreference,
             outputConflictIdentifier: effectiveOutputIdentifier,
+            filename: filename,
             completionReceiptURL: finalPathReceiptURL(id: id),
             speedLimitBytesPerSecond: speedLimitBytesPerSecond
         )
+        var subtitleArguments: [String] = []
+        if let options, !options.subtitles.isEmpty, metadata?.isCollection == false {
+            let format = options.subtitleFormat.rawValue
+            subtitleArguments = [
+                "--ignore-config", "--no-cache-dir", "--no-playlist", "--no-overwrites",
+                "--js-runtimes", "deno:\(runtime.denoURL.path)",
+                "--socket-timeout", "15", "--retries", "1",
+                "--ffmpeg-location", runtime.ffmpegURL.deletingLastPathComponent().path,
+                "--paths", "home:\(destinationFolder.path)",
+                "--output", try Self.outputTemplate(filename: filename, conflictID: effectiveOutputIdentifier),
+                "--skip-download", "--sub-langs", options.subtitles.map(\.code).joined(separator: ","),
+                "--sub-format", "\(format)/best", "--convert-subs", format
+            ]
+            if options.subtitles.contains(where: { !$0.automatic }) { subtitleArguments.append("--write-subs") }
+            if options.subtitles.contains(where: \.automatic) { subtitleArguments.append("--write-auto-subs") }
+            subtitleArguments.append(sourceURL.absoluteString)
+        }
         let processArguments = Self.completionMonitorArguments(
             mediaExecutableURL: runtime.ytDlpURL,
             successMarkerURL: processSucceededMarkerURL(id: id),
             attemptIdentifier: attemptIdentifier,
-            mediaArguments: arguments
+            mediaArguments: arguments,
+            subtitleArguments: subtitleArguments
         )
 
         let environment = processEnvironment(runtime: runtime)
@@ -1200,6 +1226,18 @@ actor MediaDownloadService {
         }
     }
 
+    nonisolated static func outputTemplate(filename: String?, conflictID: UUID?) throws -> String {
+        var stem = "%(title).180B [%(id)s]"
+        if let filename {
+            guard MediaSaveOptions.validFilename(filename), !filename.isEmpty else {
+                throw MediaDownloadError.unsupported(String(localized: "Invalid media filename."))
+            }
+            stem = filename.replacingOccurrences(of: "%", with: "%%")
+        }
+        if let conflictID { stem += " [Harbor \(conflictID.uuidString)]" }
+        return stem + ".%(ext)s"
+    }
+
     nonisolated static func downloadArguments(
         runtime: MediaRuntimeResolution,
         sourceURL: URL,
@@ -1208,15 +1246,11 @@ actor MediaDownloadService {
         metadata: MediaDownloadMetadata?,
         formatPreference: MediaDownloadFormatPreference,
         outputConflictIdentifier: UUID? = nil,
+        filename: String? = nil,
         completionReceiptURL: URL,
         speedLimitBytesPerSecond: Int64?
     ) throws -> [String] {
-        let outputTemplate: String
-        if let outputConflictIdentifier {
-            outputTemplate = "%(title).180B [%(id)s] [Harbor \(outputConflictIdentifier.uuidString)].%(ext)s"
-        } else {
-            outputTemplate = "%(title).180B [%(id)s].%(ext)s"
-        }
+        let outputTemplate = try Self.outputTemplate(filename: filename, conflictID: outputConflictIdentifier)
         var arguments = [
             "--ignore-config",
             "--no-cache-dir",
@@ -1292,8 +1326,11 @@ actor MediaDownloadService {
         mediaExecutableURL: URL,
         successMarkerURL: URL,
         attemptIdentifier: UUID,
-        mediaArguments: [String]
+        mediaArguments: [String],
+        subtitleArguments: [String] = []
     ) -> [String] {
+        // Pass values as positional arguments. Only numeric indexes enter the shell script.
+        let subtitleParameters = subtitleArguments.indices.map { "\"${\($0 + 1)}\"" }.joined(separator: " ")
         let publicationFailureExitCode = completionMonitorPublicationFailureExitCode
         let script = #"""
         media_executable=$1
@@ -1308,6 +1345,7 @@ actor MediaDownloadService {
         trap '' HUP INT TERM
         (
             trap - HUP INT TERM
+            shift \#(subtitleArguments.count)
             exec "$media_executable" "$@"
         )
         status=$?
@@ -1316,6 +1354,14 @@ actor MediaDownloadService {
             # numeric status. Collapse child failures so the reserved receipt
             # publication status below cannot collide with a yt-dlp exit code.
             exit 1
+        fi
+
+        # Subtitle failures must not invalidate a completed media file.
+        if [ \#(subtitleArguments.count) -gt 0 ]; then
+            (
+                trap - HUP INT TERM
+                exec "$media_executable" \#(subtitleParameters)
+            ) || :
         fi
 
         temporary_marker="${success_marker}.tmp"
@@ -1336,7 +1382,7 @@ actor MediaDownloadService {
             mediaExecutableURL.path,
             successMarkerURL.path,
             attemptIdentifier.uuidString
-        ] + mediaArguments
+        ] + subtitleArguments + mediaArguments
     }
 
     nonisolated private static func outputTemplatePath(for url: URL) -> String {

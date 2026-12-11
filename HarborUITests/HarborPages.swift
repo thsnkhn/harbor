@@ -21,10 +21,9 @@ struct HarborMainWindowPage {
 struct HarborAddDownloadPage {
     let app: XCUIApplication
 
-    var sheet: XCUIElement { app.descendants(matching: .any)["add-download.sheet"].firstMatch }
+    var sheet: XCUIElement { app.sheets.firstMatch }
     var source: XCUIElement { app.textFields["add-download.source"].firstMatch }
-    var startImmediately: XCUIElement { app.switches["add-download.start-immediately"].firstMatch }
-    var paste: XCUIElement { app.buttons["add-download.paste"].firstMatch }
+    var startMode: XCUIElement { app.popUpButtons["add-download.start-mode"].firstMatch }
     var cancel: XCUIElement { app.buttons["add-download.cancel"].firstMatch }
     var preview: XCUIElement { app.buttons["add-download.preview"].firstMatch }
     var submit: XCUIElement { app.buttons["add-download.submit"].firstMatch }
@@ -79,15 +78,4 @@ struct HarborBrowserPage {
     var sheet: XCUIElement { app.descendants(matching: .any)["browser-download.sheet"].firstMatch }
     var webView: XCUIElement { app.webViews["browser-download.web-view"].firstMatch }
     var cancel: XCUIElement { app.buttons["browser-download.cancel"].firstMatch }
-}
-
-@MainActor
-struct HarborSettingsPage {
-    let app: XCUIApplication
-
-    var window: XCUIElement {
-        app.windows.matching(NSPredicate(format: "title CONTAINS 'Settings'")).firstMatch
-    }
-
-    func tab(_ name: String) -> XCUIElement { app.buttons[name].firstMatch }
 }

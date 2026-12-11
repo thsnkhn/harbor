@@ -31,7 +31,7 @@ final class HarborSystemUITests: HarborUITestCase {
         pasteboard.clearContents()
         pasteboard.setString(fixtureURL("/direct/small.bin").absoluteString, forType: .string)
         app.typeKey("v", modifierFlags: [.command, .shift])
-        XCTAssertTrue(app.otherElements["add-download.sheet"].waitForExistence(timeout: 10))
+        XCTAssertTrue(addDownloadPage.sheet.waitForExistence(timeout: 10))
         XCTAssertEqual(
             app.textFields["add-download.source"].firstMatch.value as? String,
             fixtureURL("/direct/small.bin").absoluteString
@@ -44,7 +44,7 @@ final class HarborSystemUITests: HarborUITestCase {
         try process.run()
         process.waitUntilExit()
         XCTAssertEqual(process.terminationStatus, 0)
-        XCTAssertTrue(app.otherElements["add-download.sheet"].waitForExistence(timeout: 15))
+        XCTAssertTrue(addDownloadPage.sheet.waitForExistence(timeout: 15))
         XCTAssertTrue(app.textFields["add-download.source"].exists)
     }
 

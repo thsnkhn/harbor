@@ -18,6 +18,8 @@ struct DownloadsContentView: View {
             }
             if downloads.isEmpty {
                 emptyState
+            } else if center.selectedFilter == .queue {
+                queueList(downloads)
             } else {
                 Table(
                     of: DownloadItem.self,
@@ -107,6 +109,52 @@ struct DownloadsContentView: View {
         .modifier(DownloadDataRemovalConfirmation(center: center, ids: $pendingDataRemovalIDs))
     }
 
+    private func queueList(_ downloads: [DownloadItem]) -> some View {
+        List(selection: downloadSelection) {
+            ForEach(downloads) { item in
+                HStack(spacing: 12) {
+                    Image(systemName: "line.3.horizontal")
+                        .foregroundStyle(.secondary)
+                        .help("Drag to reorder")
+                    DownloadNameCell(item: item)
+                    Spacer()
+                    if item.scheduledStart != nil {
+                        Image(systemName: "clock")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.vertical, 4)
+                .contentShape(Rectangle())
+                .tag(item.id)
+                .contextMenu {
+                    if let index = downloads.firstIndex(where: { $0.id == item.id }) {
+                        Button("Move to Top") {
+                            center.moveQueuedDownloads(downloads, from: [index], to: 0)
+                        }.disabled(index == 0)
+                        Button("Move Up") {
+                            center.moveQueuedDownloads(downloads, from: [index], to: index - 1)
+                        }.disabled(index == 0)
+                        Button("Move Down") {
+                            center.moveQueuedDownloads(downloads, from: [index], to: index + 2)
+                        }.disabled(index == downloads.count - 1)
+                        Button("Move to Bottom") {
+                            center.moveQueuedDownloads(downloads, from: [index], to: downloads.count)
+                        }.disabled(index == downloads.count - 1)
+                        Divider()
+                    }
+                    DownloadSelectionActions(center: center, ids: [item.id], singleItem: item) {
+                        pendingDataRemovalIDs = $0
+                    }
+                }
+            }
+            .onMove { offsets, target in
+                center.moveQueuedDownloads(downloads, from: offsets, to: target)
+            }
+        }
+        .listStyle(.inset)
+        .harborSurface()
+    }
+
     private var downloadSelection: Binding<Set<UUID>> {
         Binding(
             get: { center.selectedDownloadIDs },
@@ -145,6 +193,8 @@ struct DownloadsContentView: View {
         return switch center.selectedFilter {
         case .all:
             "No Downloads Yet"
+        case .queue:
+            "Queue Empty"
         case .active:
             "Nothing Running"
         case .paused:
@@ -169,6 +219,8 @@ struct DownloadsContentView: View {
         return switch center.selectedFilter {
         case .all:
             "Paste an HTTP or HTTPS URL to start building your queue."
+        case .queue:
+            "Scheduled downloads and transfers waiting to start appear here."
         case .active:
             "Queued and running transfers appear here."
         case .paused:
@@ -198,7 +250,8 @@ private struct DownloadNameCell: View {
                     .fontWeight(.medium)
                     .lineLimit(1)
 
-                Text(item.partialTorrentSelectionText ?? item.sourceDisplayText)
+                Text(item.scheduledStart.map { $0.formatted(date: .abbreviated, time: .shortened) }
+                     ?? item.partialTorrentSelectionText ?? item.sourceDisplayText)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
