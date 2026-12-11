@@ -22,28 +22,35 @@ extension HarborModelAndSafetyTests {
         }
         let initial = makeCenter()
         await initial.initializeIfNeeded()
-        for name in ["first.bin", "second.bin"] {
+        for name in ["first.bin", "paused.bin", "second.bin"] {
             try Data("existing".utf8).write(to: root.appendingPathComponent(name))
             var request = AddDownloadRequest(
                 sourceKind: .directURL, sourceURL: try XCTUnwrap(URL(string: "https://example.test/" + name)),
                 customFilename: nil, destinationFolder: root, shouldStartImmediately: false
             )
-            request.scheduledStart = Date.now.addingTimeInterval(3600)
+            if name != "paused.bin" { request.scheduledStart = Date.now.addingTimeInterval(3600) }
             initial.queueDownload(request)
         }
-        initial.selectedFilter = .queue
-        initial.moveQueuedDownloads(initial.filteredDownloads, from: [1], to: 0)
+        let rows = initial.filteredDownloads
+        XCTAssertEqual(rows.map(\.displayName), ["first.bin", "paused.bin", "second.bin"])
+        let firstID = try XCTUnwrap(rows.first?.id)
+        initial.moveQueuedDownloads(in: rows, ids: [firstID], to: rows.count)
+        XCTAssertEqual(initial.filteredDownloads.map(\.displayName), ["second.bin", "paused.bin", "first.bin"])
+        initial.sortOrder = [KeyPathComparator(\DownloadItem.displayName)]
+        XCTAssertEqual(initial.filteredDownloads.first?.id, firstID)
+        initial.sortOrder = []
+        XCTAssertEqual(initial.filteredDownloads.last?.id, firstID)
         await initial.shutdownForTermination()
 
         let restored = makeCenter()
         await restored.initializeIfNeeded()
-        restored.selectedFilter = .queue
-        let queue = restored.filteredDownloads
+        let queue = restored.filteredDownloads.filter { $0.status == .queued }
+        XCTAssertEqual(restored.filteredDownloads.first { $0.displayName == "paused.bin" }?.status, .paused)
         XCTAssertEqual(queue.map(\.displayName), ["second.bin", "first.bin"])
         let due = Date.now.addingTimeInterval(0.4)
         for item in queue { restored.setScheduledStart(due, for: item) }
         XCTAssertTrue(queue.allSatisfy { $0.status == .queued })
-        for _ in 0..<100 where !restored.filteredDownloads.isEmpty || queue.contains(where: { $0.finishedAt == nil }) {
+        for _ in 0..<100 where queue.contains(where: { $0.finishedAt == nil }) {
             try await Task.sleep(for: .milliseconds(30))
         }
         let first = try XCTUnwrap(queue.first?.finishedAt)

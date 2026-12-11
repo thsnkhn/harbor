@@ -3,7 +3,6 @@ import Foundation
 enum DownloadFilter: String, CaseIterable, Identifiable, Hashable {
     case all
     case active
-    case queue
     case paused
     case completed
     case failed
@@ -17,8 +16,6 @@ enum DownloadFilter: String, CaseIterable, Identifiable, Hashable {
             LocalizedStringResource("sidebar.category.all", defaultValue: "All Downloads")
         case .active:
             LocalizedStringResource("sidebar.category.active", defaultValue: "Active")
-        case .queue:
-            LocalizedStringResource("Queue")
         case .paused:
             LocalizedStringResource("sidebar.category.paused", defaultValue: "Paused")
         case .completed:
@@ -36,8 +33,6 @@ enum DownloadFilter: String, CaseIterable, Identifiable, Hashable {
             "Everything in your queue and history"
         case .active:
             "Running and queued transfers"
-        case .queue:
-            "Waiting to start"
         case .paused:
             "Ready to resume or continue in browser"
         case .completed:
@@ -55,8 +50,6 @@ enum DownloadFilter: String, CaseIterable, Identifiable, Hashable {
             "tray.full"
         case .active:
             "arrow.down.circle"
-        case .queue:
-            "list.number"
         case .paused:
             "pause.circle"
         case .completed:
@@ -79,8 +72,6 @@ enum DownloadFilter: String, CaseIterable, Identifiable, Hashable {
                 || item.status == .waitingToRetry
                 || item.status == .downloading
                 || item.status == .seeding
-        case .queue:
-            item.status == .queued
         case .paused:
             item.status == .paused || item.status == .browserSessionRequired
         case .completed:

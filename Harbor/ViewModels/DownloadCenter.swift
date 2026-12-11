@@ -203,7 +203,7 @@ final class DownloadCenter {
             pruneSelectionToVisibleDownloads()
         }
     }
-    var sortOrder = [KeyPathComparator(\DownloadItem.createdAt, order: .reverse)]
+    var sortOrder: [KeyPathComparator<DownloadItem>] = []
     var addSheetDraft: AddDownloadSheetDraft?
     var activeBrowserSession: BrowserDownloadSession?
     var activeAlert: UserAlert?
@@ -1748,9 +1748,14 @@ final class DownloadCenter {
 
     var filteredDownloads: [DownloadItem] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let visible = downloads.filter { matchesCurrentFilter($0, query: query) }
-        if selectedFilter == .queue { return visible.sorted(by: DownloadItem.precedesInQueue) }
-        return visible.sorted(using: sortOrder)
+        var visible = downloads.filter { matchesCurrentFilter($0, query: query) }
+        if !sortOrder.isEmpty { return visible.sorted(using: sortOrder) }
+
+        // Keep history and running rows in place. Only waiting rows follow start priority.
+        let slots = visible.indices.filter { visible[$0].status == .queued }
+        let queue = slots.map { visible[$0] }.sorted(by: DownloadItem.precedesInQueue)
+        for (slot, item) in zip(slots, queue) { visible[slot] = item }
+        return visible
     }
 
     private func matchesCurrentFilter(_ item: DownloadItem, query: String) -> Bool {
@@ -6538,16 +6543,37 @@ final class DownloadCenter {
         return ids
     }
 
-    func moveQueuedDownloads(_ visible: [DownloadItem], from offsets: IndexSet, to destination: Int) {
-        var queue = downloads.filter { $0.status == .queued }.sorted(by: DownloadItem.precedesInQueue)
+    func moveQueuedDownloads(in rows: [DownloadItem], ids: Set<UUID>, to destination: Int) {
+        let visible = rows.filter { $0.status == .queued }
         let visibleIDs = Set(visible.map(\.id))
+        var queue = downloads.filter { $0.status == .queued }.sorted(by: DownloadItem.precedesInQueue)
         let slots = queue.indices.filter { visibleIDs.contains(queue[$0].id) }
-        guard slots.map({ queue[$0].id }) == visible.map(\.id) else { return }
+        guard slots.count == visible.count, ids.isSubset(of: visibleIDs), !ids.isEmpty else { return }
 
-        var reordered = visible
-        reordered.move(fromOffsets: offsets, toOffset: destination)
-        for (slot, item) in zip(slots, reordered) { queue[slot] = item }
+        // A column sort can differ from priority. Anchor the move to the adjacent
+        // waiting row without reordering unrelated or filtered-out downloads.
+        var ordered = slots.map { queue[$0] }
+        let offsets = IndexSet(ordered.indices.filter { ids.contains(ordered[$0].id) })
+        let before = rows.prefix(destination).filter { $0.status == .queued }
+        let target: Int
+        if before.isEmpty {
+            target = 0
+        } else if before.count == visible.count {
+            target = ordered.count
+        } else if before.contains(where: { ids.contains($0.id) }),
+                  let previous = before.last(where: { !ids.contains($0.id) }),
+                  let index = ordered.firstIndex(where: { $0.id == previous.id }) {
+            target = index + 1
+        } else if let next = visible.dropFirst(before.count).first(where: { !ids.contains($0.id) }),
+                  let index = ordered.firstIndex(where: { $0.id == next.id }) {
+            target = index
+        } else {
+            return
+        }
+        ordered.move(fromOffsets: offsets, toOffset: target)
+        for (slot, item) in zip(slots, ordered) { queue[slot] = item }
         for (index, item) in queue.enumerated() { item.queuePosition = index }
+        sortOrder = []
         schedulePersist()
     }
 

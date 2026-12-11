@@ -1,4 +1,15 @@
 import SwiftUI
+import UniformTypeIdentifiers
+
+private nonisolated struct QueuedDownloadDrag: Codable, Transferable {
+    let id: UUID
+    static let sessionID = UUID()
+    var session = sessionID
+
+    static var transferRepresentation: some TransferRepresentation {
+        CodableRepresentation(contentType: UTType(exportedAs: "co.hapy.harbor.queued-download", conformingTo: .data))
+    }
+}
 
 struct DownloadsContentView: View {
     let center: DownloadCenter
@@ -18,8 +29,6 @@ struct DownloadsContentView: View {
             }
             if downloads.isEmpty {
                 emptyState
-            } else if center.selectedFilter == .queue {
-                queueList(downloads)
             } else {
                 Table(
                     of: DownloadItem.self,
@@ -87,11 +96,30 @@ struct DownloadsContentView: View {
                     .defaultVisibility(.visible)
                 } rows: {
                     ForEach(downloads) { item in
-                        TableRow(item)
+                        if item.status == .queued {
+                            TableRow(item)
+                                .draggable(QueuedDownloadDrag(id: item.id))
+                                .dropDestination(for: QueuedDownloadDrag.self) { items in
+                                    guard items.allSatisfy({ $0.session == QueuedDownloadDrag.sessionID }),
+                                          let target = downloads.firstIndex(where: { $0.id == item.id }) else { return }
+                                    let ids = Set(items.map(\.id))
+                                    let movingDown = downloads.prefix(target).contains { ids.contains($0.id) }
+                                    center.moveQueuedDownloads(in: downloads, ids: ids, to: movingDown ? target + 1 : target)
+                                }
+                        } else {
+                            TableRow(item)
+                        }
+                    }
+                    .dropDestination(for: QueuedDownloadDrag.self) { index, items in
+                        guard items.allSatisfy({ $0.session == QueuedDownloadDrag.sessionID }) else { return }
+                        center.moveQueuedDownloads(in: downloads, ids: Set(items.map(\.id)), to: index)
                     }
                 }
                 .contextMenu(forSelectionType: UUID.self) { ids in
                     if !ids.isEmpty {
+                        if ids.count == 1, let id = ids.first {
+                            queueActions(for: id, in: downloads)
+                        }
                         DownloadSelectionActions(
                             center: center,
                             ids: ids,
@@ -109,50 +137,27 @@ struct DownloadsContentView: View {
         .modifier(DownloadDataRemovalConfirmation(center: center, ids: $pendingDataRemovalIDs))
     }
 
-    private func queueList(_ downloads: [DownloadItem]) -> some View {
-        List(selection: downloadSelection) {
-            ForEach(downloads) { item in
-                HStack(spacing: 12) {
-                    Image(systemName: "line.3.horizontal")
-                        .foregroundStyle(.secondary)
-                        .help("Drag to reorder")
-                    DownloadNameCell(item: item)
-                    Spacer()
-                    if item.scheduledStart != nil {
-                        Image(systemName: "clock")
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .padding(.vertical, 4)
-                .contentShape(Rectangle())
-                .tag(item.id)
-                .contextMenu {
-                    if let index = downloads.firstIndex(where: { $0.id == item.id }) {
-                        Button("Move to Top") {
-                            center.moveQueuedDownloads(downloads, from: [index], to: 0)
-                        }.disabled(index == 0)
-                        Button("Move Up") {
-                            center.moveQueuedDownloads(downloads, from: [index], to: index - 1)
-                        }.disabled(index == 0)
-                        Button("Move Down") {
-                            center.moveQueuedDownloads(downloads, from: [index], to: index + 2)
-                        }.disabled(index == downloads.count - 1)
-                        Button("Move to Bottom") {
-                            center.moveQueuedDownloads(downloads, from: [index], to: downloads.count)
-                        }.disabled(index == downloads.count - 1)
-                        Divider()
-                    }
-                    DownloadSelectionActions(center: center, ids: [item.id], singleItem: item) {
-                        pendingDataRemovalIDs = $0
-                    }
-                }
+    @ViewBuilder
+    private func queueActions(for id: UUID, in downloads: [DownloadItem]) -> some View {
+        let queue = downloads.filter { $0.status == .queued }.sorted(by: DownloadItem.precedesInQueue)
+        if queue.count > 1, let index = queue.firstIndex(where: { $0.id == id }) {
+            if !center.sortOrder.isEmpty {
+                Button("Show Queue Order") { center.sortOrder = [] }
             }
-            .onMove { offsets, target in
-                center.moveQueuedDownloads(downloads, from: offsets, to: target)
-            }
+            Button("Move to Top") {
+                center.moveQueuedDownloads(in: queue, ids: [id], to: 0)
+            }.disabled(index == 0)
+            Button("Move Up") {
+                center.moveQueuedDownloads(in: queue, ids: [id], to: index - 1)
+            }.disabled(index == 0)
+            Button("Move Down") {
+                center.moveQueuedDownloads(in: queue, ids: [id], to: index + 2)
+            }.disabled(index == queue.count - 1)
+            Button("Move to Bottom") {
+                center.moveQueuedDownloads(in: queue, ids: [id], to: queue.count)
+            }.disabled(index == queue.count - 1)
+            Divider()
         }
-        .listStyle(.inset)
-        .harborSurface()
     }
 
     private var downloadSelection: Binding<Set<UUID>> {
@@ -193,8 +198,6 @@ struct DownloadsContentView: View {
         return switch center.selectedFilter {
         case .all:
             "No Downloads Yet"
-        case .queue:
-            "Queue Empty"
         case .active:
             "Nothing Running"
         case .paused:
@@ -219,8 +222,6 @@ struct DownloadsContentView: View {
         return switch center.selectedFilter {
         case .all:
             "Paste an HTTP or HTTPS URL to start building your queue."
-        case .queue:
-            "Scheduled downloads and transfers waiting to start appear here."
         case .active:
             "Queued and running transfers appear here."
         case .paused:
@@ -241,9 +242,16 @@ private struct DownloadNameCell: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: item.sourceBadgeImage)
-                .foregroundStyle(.secondary)
-                .frame(width: 16)
+            if item.status == .queued {
+                Image(systemName: "line.3.horizontal")
+                    .foregroundStyle(.secondary)
+                    .frame(width: 16)
+                    .help("Drag to change queue order")
+            } else {
+                Image(systemName: item.sourceBadgeImage)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 16)
+            }
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.displayName)
