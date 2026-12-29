@@ -3,6 +3,15 @@
     <channel>
         <title>Harbor</title>
         <item>
+            <title>1.11.0</title>
+            <pubDate>Tue, 29 Dec 2026 11:06:54 +0000</pubDate>
+            <sparkle:version>51.1</sparkle:version>
+            <sparkle:shortVersionString>1.11.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
+            <sparkle:releaseNotesLink>https://thsnkhn.github.io/harbor/updates/Harbor-1.11.0.md</sparkle:releaseNotesLink>
+            <enclosure url="https://github.com/thsnkhn/harbor/releases/download/v1.11.0/Harbor-1.11.0-Intel.dmg" length="167245896" type="application/octet-stream" sparkle:edSignature="tf1Pmcj/pDKN1BP2/TdJh24UMD9gGQr/+4SMPyw+T++Yk1QjMJGyi63MtACEk7nzPeBJiGIKQft+cJPA3rXgDQ==" />
+        </item>
+        <item>
             <title>1.10.1</title>
             <pubDate>Tue, 08 Dec 2026 15:36:14 +0000</pubDate>
             <sparkle:version>50.1</sparkle:version>
@@ -37,33 +46,6 @@
             <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
             <sparkle:releaseNotesLink>https://thsnkhn.github.io/harbor/updates/Harbor-1.9.0.md</sparkle:releaseNotesLink>
             <enclosure url="https://github.com/thsnkhn/harbor/releases/download/v1.9.0/Harbor-1.9.0-Intel.dmg" length="166954804" type="application/octet-stream" sparkle:edSignature="FN7ioioNpnRm6BnaBnWaiDegM+QdLg7AkJGzwqbzPdcbHVdAZ9DdytlRQ6QmgZ7Ygs58X9SFN/BnEbDh8HMDDg==" />
-        </item>
-        <item>
-            <title>1.8.6</title>
-            <pubDate>Tue, 20 Oct 2026 12:55:52 +0500</pubDate>
-            <sparkle:version>45</sparkle:version>
-            <sparkle:shortVersionString>1.8.6</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
-            <sparkle:releaseNotesLink>https://thsnkhn.github.io/harbor/updates/Harbor-1.8.6.md</sparkle:releaseNotesLink>
-            <enclosure url="https://github.com/thsnkhn/harbor/releases/download/v1.8.6/Harbor-1.8.6.dmg" length="228266767" type="application/octet-stream" sparkle:edSignature="dDrEehRxyAMxIUzkR5Xjz4is4FSGygD3IllP0o2rppg1lGWNXDygaM1m7DzWjM4/Z7QdaWdiMkI8BNYH1YDEBA==" />
-            <sparkle:deltas>
-                <enclosure url="https://github.com/thsnkhn/harbor/releases/download/v1.8.6/Harbor45-42.delta" sparkle:deltaFrom="42" length="1797858" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="kU7Tr58B6el85H4KbY/euFmH6f1w5DA86ZLaqJTmh9qLvPFmIp3FWsaAXSvHulp7uTgxWcICnVHGOjzRo4cDCA==" />
-                <enclosure url="https://github.com/thsnkhn/harbor/releases/download/v1.8.6/Harbor45-41.delta" sparkle:deltaFrom="41" length="9466642" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="HWlcttFAyvIlb38zFqL5A2NDF7JRkSoRryQr2dahD/PaOcAnRrrKMv5kHYXbwtge+L1WNS29sVBPdjREEDwXAw==" />
-                <enclosure url="https://github.com/thsnkhn/harbor/releases/download/v1.8.6/Harbor45-40.delta" sparkle:deltaFrom="40" length="9774298" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="VyUuTEgKEg0bZ/vNRjwkoeUDGtVzyZFA7OdVK1AtmnAmwdGl6DJVX9VujIlytseAfF78vCY5N5wqTACqZxtiAQ==" />
-            </sparkle:deltas>
-        </item>
-        <item>
-            <title>1.8.3</title>
-            <pubDate>Sun, 11 Oct 2026 16:46:39 +0500</pubDate>
-            <sparkle:version>42</sparkle:version>
-            <sparkle:shortVersionString>1.8.3</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
-            <enclosure url="https://github.com/thsnkhn/harbor/releases/download/v1.8.3/Harbor-1.8.3.dmg" length="228131832" type="application/octet-stream" sparkle:edSignature="jYu9LbI+nBSocLulfwUPHBvnF25QcKRxKFbpCBjt7luy8ra5lkrCDoyIF9F/OgBejn/3uVl6yWgibGEFwzhjCw==" />
-            <sparkle:deltas>
-                <enclosure url="https://github.com/thsnkhn/harbor/releases/download/v1.8.3/Harbor42-41.delta" sparkle:deltaFrom="41" length="8689674" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="OamWOXj1UlxsOULOZQEmgQVM8xLCKI8eaUSaj7WBttqUW3GH+Smmj0zYPeVD/zOn0cu26EiZ4KWPxaKt3rYGBA==" />
-                <enclosure url="https://github.com/thsnkhn/harbor/releases/download/v1.8.3/Harbor42-40.delta" sparkle:deltaFrom="40" length="9545718" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="ACur1yC5B5ow33VRmotzI92A/cRSV5Xy3RFIyHH4OX768R6ceoRW28epLlrwexaLWxZcAr5uN9uy0w4C4LakCA==" />
-                <enclosure url="https://github.com/thsnkhn/harbor/releases/download/v1.8.3/Harbor42-39.delta" sparkle:deltaFrom="39" length="9670802" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="977808" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="UwSR3KHFs0GirA82DwnHx/RGkYM2fQ8LcytxQ3hjsBd3jw9Smt+KgxVkfdZZ0pk5zzCIiuFepRMmeFqlTLlZDA==" />
-            </sparkle:deltas>
         </item>
     </channel>
 </rss>

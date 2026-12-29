@@ -3,6 +3,25 @@
     <channel>
         <title>Harbor</title>
         <item>
+            <title>1.11.0</title>
+            <pubDate>Tue, 29 Dec 2026 11:06:54 +0000</pubDate>
+            <sparkle:version>51.2</sparkle:version>
+            <sparkle:shortVersionString>1.11.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
+            <sparkle:releaseNotesLink>https://thsnkhn.github.io/harbor/updates/Harbor-1.11.0.md</sparkle:releaseNotesLink>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <enclosure url="https://github.com/thsnkhn/harbor/releases/download/v1.11.0/Harbor-1.11.0-Apple-Silicon.dmg" length="118024059" type="application/octet-stream" sparkle:edSignature="+gLPcyrHfPGDAINs3LerNWGia+BkM1opojFoTkIae1D9m0B2Voy7SUDGrbguMc7xybFtWuWNzuYJssTAjTe4Dw==" />
+        </item>
+        <item>
+            <title>1.11.0</title>
+            <pubDate>Tue, 29 Dec 2026 11:06:54 +0000</pubDate>
+            <sparkle:version>51.1</sparkle:version>
+            <sparkle:shortVersionString>1.11.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
+            <sparkle:releaseNotesLink>https://thsnkhn.github.io/harbor/updates/Harbor-1.11.0.md</sparkle:releaseNotesLink>
+            <enclosure url="https://github.com/thsnkhn/harbor/releases/download/v1.11.0/Harbor-1.11.0-Intel.dmg" length="167245896" type="application/octet-stream" sparkle:edSignature="tf1Pmcj/pDKN1BP2/TdJh24UMD9gGQr/+4SMPyw+T++Yk1QjMJGyi63MtACEk7nzPeBJiGIKQft+cJPA3rXgDQ==" />
+        </item>
+        <item>
             <title>1.10.1</title>
             <pubDate>Tue, 08 Dec 2026 15:36:14 +0000</pubDate>
             <sparkle:version>50.2</sparkle:version>
@@ -58,25 +77,6 @@
             <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
             <sparkle:releaseNotesLink>https://thsnkhn.github.io/harbor/updates/Harbor-1.9.1.md</sparkle:releaseNotesLink>
             <enclosure url="https://github.com/thsnkhn/harbor/releases/download/v1.9.1/Harbor-1.9.1-Intel.dmg" length="167007725" type="application/octet-stream" sparkle:edSignature="5oeOW30ODH+aZqdu7x42atxcoMh35GjC+nEteaTXAjZPsh5UHb6Jd2SgcNtC+UQKigoKQm7zfyQp2XL0kLGoBA==" />
-        </item>
-        <item>
-            <title>1.9.0</title>
-            <pubDate>Sat, 31 Oct 2026 14:43:57 +0000</pubDate>
-            <sparkle:version>47.2</sparkle:version>
-            <sparkle:shortVersionString>1.9.0</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
-            <sparkle:releaseNotesLink>https://thsnkhn.github.io/harbor/updates/Harbor-1.9.0.md</sparkle:releaseNotesLink>
-            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <enclosure url="https://github.com/thsnkhn/harbor/releases/download/v1.9.0/Harbor-1.9.0-Apple-Silicon.dmg" length="117752283" type="application/octet-stream" sparkle:edSignature="bVsRzY7NXdIDs1A57asCcTcJsovc4eOADvs5QNoGi0BIlWnbnyiXQv4VUDklrweh4EKUy8eo4ey72yZuJzobDw==" />
-        </item>
-        <item>
-            <title>1.9.0</title>
-            <pubDate>Sat, 31 Oct 2026 14:43:57 +0000</pubDate>
-            <sparkle:version>47.1</sparkle:version>
-            <sparkle:shortVersionString>1.9.0</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>15.6</sparkle:minimumSystemVersion>
-            <sparkle:releaseNotesLink>https://thsnkhn.github.io/harbor/updates/Harbor-1.9.0.md</sparkle:releaseNotesLink>
-            <enclosure url="https://github.com/thsnkhn/harbor/releases/download/v1.9.0/Harbor-1.9.0-Intel.dmg" length="166954804" type="application/octet-stream" sparkle:edSignature="FN7ioioNpnRm6BnaBnWaiDegM+QdLg7AkJGzwqbzPdcbHVdAZ9DdytlRQ6QmgZ7Ygs58X9SFN/BnEbDh8HMDDg==" />
         </item>
     </channel>
 </rss>
