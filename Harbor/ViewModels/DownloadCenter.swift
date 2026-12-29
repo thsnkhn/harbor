@@ -1505,8 +1505,9 @@ final class DownloadCenter {
             throw CompletedDownloadHandoffError.destinationUnavailable
         }
 
+        let canRename = try destinationResolver.supportsExclusiveRename(in: destinationFolderURL)
         var handoff = initialHandoff
-        if let stagingURL = handoff.placementStagingURL,
+        if canRename, let stagingURL = handoff.placementStagingURL,
            FileManager.default.fileExists(atPath: stagingURL.path) {
             do {
                 try completedHandoffStore.validatePlacementStaging(for: handoff)
@@ -1521,7 +1522,7 @@ final class DownloadCenter {
                 guard completedHandoffStore.handoff(
                     downloadID: handoff.manifest.downloadID,
                     attemptIdentifier: handoff.manifest.attemptIdentifier
-                ) != nil else {
+                )?.destinationURL != nil else {
                     throw CompletedDownloadHandoffError.destinationUnavailable
                 }
                 try destinationResolver.synchronizePlacedFile(at: destinationURL)
@@ -1570,16 +1571,18 @@ final class DownloadCenter {
                 throw CompletedDownloadHandoffError.invalidManifest
             }
             do {
-                try destinationResolver.copyDownloadedFile(
-                    from: payloadURL,
-                    to: stagingURL
-                )
-                try completedHandoffStore.validatePlacementStaging(for: handoff)
-                try destinationResolver.moveDownloadedFile(from: stagingURL, to: destinationURL)
+                if canRename {
+                    try destinationResolver.copyDownloadedFile(from: payloadURL, to: stagingURL)
+                    try completedHandoffStore.validatePlacementStaging(for: handoff)
+                    try destinationResolver.moveDownloadedFile(from: stagingURL, to: destinationURL)
+                } else {
+                    try destinationResolver.copyToNewDestination(from: payloadURL, to: destinationURL)
+                }
+                // A valid recovery payload alone does not prove the destination matches.
                 guard completedHandoffStore.handoff(
                     downloadID: handoff.manifest.downloadID,
                     attemptIdentifier: handoff.manifest.attemptIdentifier
-                ) != nil else {
+                )?.destinationURL != nil else {
                     throw CompletedDownloadHandoffError.destinationUnavailable
                 }
                 try destinationResolver.synchronizePlacedFile(at: destinationURL)

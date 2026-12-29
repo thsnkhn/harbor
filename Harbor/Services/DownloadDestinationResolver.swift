@@ -143,6 +143,23 @@ struct DownloadDestinationResolver: @unchecked Sendable {
         try DurableFileSystem.synchronizeParentDirectory(of: destinationURL)
     }
 
+    nonisolated func supportsExclusiveRename(in directory: URL) throws -> Bool {
+        try createDirectoryIfNeeded(directory)
+        return try directory.resourceValues(forKeys: [.volumeSupportsExclusiveRenamingKey])
+            .volumeSupportsExclusiveRenaming != false
+    }
+
+    // On exFAT and FAT32, create the final name exclusively. A plain rename
+    // could replace a file created after Harbor chose the name.
+    nonisolated func copyToNewDestination(from sourceURL: URL, to destinationURL: URL) throws {
+        let flags = copyfile_flags_t(COPYFILE_ALL | COPYFILE_EXCL | COPYFILE_NOFOLLOW_DST)
+        guard copyfile(sourceURL.path, destinationURL.path, nil, flags) == 0 else {
+            let code = errno
+            if code == EEXIST { throw CocoaError(.fileWriteFileExists) }
+            throw POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)
+        }
+    }
+
     nonisolated func copyDownloadedFile(from sourceURL: URL, to stagingURL: URL) throws {
         try createDirectoryIfNeeded(stagingURL.deletingLastPathComponent())
         guard try DurableFileSystem.pathEntryExists(at: stagingURL) == false else {

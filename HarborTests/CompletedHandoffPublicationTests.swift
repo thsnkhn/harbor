@@ -383,10 +383,12 @@ extension HarborModelAndSafetyTests {
                     ready.signal()
                     start.wait()
                     do {
-                        try resolver.moveDownloadedFile(
-                            from: sourceURLs[index],
-                            to: destinationURL
-                        )
+                        // Exercise both publication paths even on an APFS test host.
+                        if iteration.isMultiple(of: 2) {
+                            try resolver.moveDownloadedFile(from: sourceURLs[index], to: destinationURL)
+                        } else {
+                            try resolver.copyToNewDestination(from: sourceURLs[index], to: destinationURL)
+                        }
                         results.recordSuccess(index)
                     } catch let error as CocoaError {
                         results.recordCocoaError(error.code)
