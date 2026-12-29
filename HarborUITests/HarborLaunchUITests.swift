@@ -9,7 +9,9 @@ final class HarborLaunchUITests: HarborUITestCase {
         XCTAssertTrue(app.staticTexts["No Downloads Yet"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["toolbar.new-download"].exists)
 
-        openAddSheet()
+        app.typeKey("n", modifierFlags: [.command])
+        XCTAssertTrue(addDownloadPage.sheet.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.windows.count, 1)
         let sourceMode = app.descendants(matching: .any)["add-download.source-mode"].firstMatch
         XCTAssertTrue(sourceMode.waitForExistence(timeout: 5))
         XCTAssertEqual(sourceMode.frame.midX, addDownloadPage.sheet.frame.midX, accuracy: 2)

@@ -7,6 +7,9 @@ struct DownloadCommands: Commands {
     @FocusedBinding(\.sidebarVisibility) private var sidebarVisibility
 
     var body: some Commands {
+        // WindowGroup otherwise takes Command-N before the Downloads menu can use it.
+        CommandGroup(replacing: .newItem) {}
+
         CommandGroup(replacing: .appInfo) {
             Button("About Harbor") {
                 NSApplication.shared.orderFrontStandardAboutPanel(options: [
