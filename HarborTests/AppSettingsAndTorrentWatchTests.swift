@@ -4,6 +4,21 @@ import XCTest
 
 @MainActor
 final class AppSettingsAndTorrentWatchTests: XCTestCase {
+    func testMenuBarVisibilityOnlyPersistsChanges() {
+        let suiteName = "HarborTests.MenuBar.\(UUID())"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let settings = AppSettingsStore(userDefaults: defaults)
+
+        settings.showsMenuBarItem = false
+        XCTAssertNil(defaults.object(forKey: "showsMenuBarItem"))
+
+        settings.showsMenuBarItem = true
+        XCTAssertTrue(AppSettingsStore(userDefaults: defaults).showsMenuBarItem)
+        settings.showsMenuBarItem = false
+        XCTAssertFalse(AppSettingsStore(userDefaults: defaults).showsMenuBarItem)
+    }
+
     func testAppearanceAndExperimentalFeaturesDefaultAndPersist() {
         let suiteName = "HarborTests.Experimental.\(UUID())"
         let defaults = UserDefaults(suiteName: suiteName)!

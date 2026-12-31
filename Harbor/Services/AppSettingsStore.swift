@@ -156,7 +156,11 @@ final class AppSettingsStore {
         didSet { userDefaults.set(appearance.rawValue, forKey: Keys.appearance) }
     }
     var showsMenuBarItem: Bool {
-        didSet { userDefaults.set(showsMenuBarItem, forKey: "showsMenuBarItem") }
+        didSet {
+            // MenuBarExtra can echo its current value on redraw. Writing it again triggers another redraw.
+            guard showsMenuBarItem != oldValue else { return }
+            userDefaults.set(showsMenuBarItem, forKey: "showsMenuBarItem")
+        }
     }
     var tagFolders: [String: String] {
         didSet { userDefaults.set(tagFolders, forKey: "tagFolders") }
